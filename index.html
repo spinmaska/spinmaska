@@ -759,37 +759,80 @@
                         <div id="ppdb-flyer-display-wrap" class="hidden">
                             <img id="ppdb-flyer-display" class="w-full rounded-2xl border border-slate-200" alt="Brosur PPDB">
                         </div>
+                        <div id="ppdb-pdf-display-wrap" class="hidden">
+                            <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <i class="fa-solid fa-file-pdf text-rose-600 text-xl shrink-0"></i>
+                                    <span id="ppdb-pdf-display-name" class="text-xs font-bold text-blue-950 truncate">Panduan_PPDB.pdf</span>
+                                </div>
+                                <div class="flex gap-1.5 shrink-0">
+                                    <button type="button" onclick="openPPDBPdfPreview()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Lihat PDF</button>
+                                    <a id="ppdb-pdf-download-link" href="#" download="Info_PPDB.pdf" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Unduh</a>
+                                </div>
+                            </div>
+                        </div>
                         <p id="ppdb-display-desc" class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed"></p>
                     </div>
 
                     <div id="admin-ppdb-info-panel" class="hidden bg-white p-5 rounded-3xl border border-blue-100 shadow-sm space-y-4">
-                        <h3 class="font-bold text-blue-950 text-sm">Pengaturan Info & Kolom Form PPDB (Admin)</h3>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-bold text-blue-950 text-sm">Pengaturan Info (Teks, Gambar, PDF) & Kolom Form PPDB</h3>
+                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">Admin & Panitia PPDB</span>
+                        </div>
                         <form onsubmit="savePPDBInfo(event)" class="space-y-2.5">
-                            <input type="text" id="edit-ppdb-title" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                            <textarea id="edit-ppdb-desc" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></textarea>
-                            <div class="flex items-center justify-between gap-2">
-                                <input type="file" accept="image/*" onchange="handlePPDBFlyerUpload(event)" class="text-xs">
-                                <button type="button" onclick="clearPPDBFlyer()" class="text-xs text-rose-600 font-bold">Hapus Brosur</button>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Judul Informasi PPDB</label>
+                                <input type="text" id="edit-ppdb-title" placeholder="Judul Informasi PPDB" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-500">
                             </div>
-                            <button type="submit" class="w-full bg-blue-600 text-white font-bold py-2 rounded-xl text-xs">Simpan Info PPDB</button>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Isi Teks Informasi, Syarat & Jadwal PPDB</label>
+                                <textarea id="edit-ppdb-desc" rows="4" placeholder="Tulis deskripsi, syarat, alur, atau jadwal PPDB..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-blue-500"></textarea>
+                            </div>
+                            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="text-[11px] font-semibold text-slate-600">Unggah Gambar / Brosur PPDB:</label>
+                                    <button type="button" onclick="clearPPDBFlyer()" class="text-[11px] text-rose-600 font-bold">Hapus Gambar</button>
+                                </div>
+                                <input type="file" id="ppdb-flyer-input" accept="image/*" onchange="handlePPDBFlyerUpload(event)" class="w-full text-xs">
+                            </div>
+                            <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="text-[11px] font-semibold text-slate-600">Unggah Dokumen PDF Info / Juknis PPDB:</label>
+                                    <button type="button" onclick="clearPPDBPdf()" class="text-[11px] text-rose-600 font-bold">Hapus PDF</button>
+                                </div>
+                                <input type="file" id="ppdb-pdf-input" accept="application/pdf,.pdf" onchange="handlePPDBPdfUpload(event)" class="w-full text-xs">
+                                <div id="ppdb-pdf-edit-badge" class="hidden text-[11px] font-bold text-emerald-700 truncate"></div>
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Informasi PPDB
+                            </button>
                         </form>
                         <form onsubmit="savePPDBFormField(event)" class="space-y-2 pt-3 border-t border-slate-100">
+                            <input type="hidden" id="ppdb-field-edit-id">
+                            <p class="text-[11px] font-bold text-blue-950">Siapkan / Edit Kolom Formulir Pendaftaran:</p>
                             <div class="grid grid-cols-2 gap-2">
-                                <input type="text" id="ppdb-field-label" required placeholder="Label Kolom Baru" class="px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                                <select id="ppdb-field-type" onchange="togglePPDBFieldOptionsInput()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+                                <input type="text" id="ppdb-field-label" required placeholder="Label Kolom (Mis: Asal Sekolah)" class="px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-emerald-500">
+                                <select id="ppdb-field-type" onchange="togglePPDBFieldOptionsInput()" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white outline-none focus:border-emerald-500">
                                     <option value="text">Teks Singkat</option>
-                                    <option value="tel">Nomor HP</option>
-                                    <option value="textarea">Paragraf</option>
+                                    <option value="tel">Nomor HP / WA</option>
+                                    <option value="textarea">Paragraf / Alamat</option>
                                     <option value="select">Pilihan Dropdown</option>
                                 </select>
                             </div>
-                            <input type="text" id="ppdb-field-placeholder" placeholder="Placeholder / Opsi dipisah koma" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                            <input type="text" id="ppdb-field-placeholder" placeholder="Keterangan / Opsi pilihan (pisahkan dengan koma)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-emerald-500">
+                            <div class="flex items-center justify-between text-xs px-1">
+                                <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 font-medium">
+                                    <input type="checkbox" id="ppdb-field-required" checked class="accent-emerald-600">
+                                    <span>Wajib diisi pendaftar</span>
+                                </label>
+                            </div>
                             <div class="flex gap-2">
-                                <button type="submit" class="flex-1 bg-emerald-600 text-white font-bold py-2 rounded-xl text-xs">+ Tambah Kolom</button>
-                                <button type="button" onclick="resetPPDBFieldsDefault()" class="px-3 py-2 bg-slate-100 rounded-xl text-xs font-bold">Reset</button>
+                                <button type="submit" id="btn-ppdb-field-submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-xl text-xs">+ Tambah Kolom</button>
+                                <button type="button" id="btn-ppdb-field-cancel" onclick="resetPPDBFieldEditor()" class="hidden px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold">Batal</button>
+                                <button type="button" onclick="resetPPDBFieldsDefault()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">Default</button>
                             </div>
                         </form>
-                        <div id="admin-ppdb-fields-list" class="space-y-1.5"></div>
+                        <div id="admin-ppdb-fields-list" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
                     </div>
                 </div>
 
@@ -804,15 +847,6 @@
                         </form>
                     </div>
 
-                    <div id="ppdb-applicants-card" class="bg-white p-6 rounded-3xl border border-blue-100 shadow-sm space-y-3">
-                        <div class="flex items-center justify-between">
-                            <h3 class="font-bold text-blue-950 text-sm">Data Pendaftar Masuk</h3>
-                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold"><span id="ppdb-count">0</span> Pendaftar</span>
-                        </div>
-                        <div id="list-ppdb-applicants" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
-                    </div>
-                </div>
-            </div>
                     <div id="ppdb-applicants-card" class="hidden bg-white p-6 rounded-3xl border border-blue-100 shadow-sm space-y-3">
                         <div class="flex items-center justify-between">
                             <h3 class="font-bold text-blue-950 text-sm">Data Pendaftar Masuk</h3>
@@ -1029,6 +1063,10 @@
                             <label class="flex items-center gap-2 cursor-pointer">
                                 <input type="checkbox" id="part-perm-kal" class="accent-cyan-600">
                                 <span>Pengelola & Broadcast <strong>Kalender Pendidikan</strong> (Guru / Pegawai)</span>
+                            </label>
+                            <label class="flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" id="part-perm-ppdb" class="accent-emerald-600">
+                                <span>Panitia & Pengelola Info/Form <strong>PPDB</strong> (Khusus Guru)</span>
                             </label>
                         </div>
                         <div class="flex gap-2">
@@ -4312,139 +4350,145 @@
         }
 
         function closeBroadcastKaldikModal() {
-            document.getElementById('kaldik-broadcast-modal').classList.add('hidden');
+            document.getElementById('kaldik-broadcast-modal')?.classList.add('hidden');
         }
 
         function submitBroadcastKaldik(event) {
             event.preventDefault();
             const mode = document.getElementById('bc-kal-mode').value;
-            const msg = document.getElementById('bc-kal-message').value.trim();
+            const message = document.getElementById('bc-kal-message').value.trim();
+            if (!message) return;
 
             if (mode === 'gtk-group') {
-                copyTextSafe(msg, 'Pesan Info GTK disalin! Membuka Grup WhatsApp GTK...');
+                copyTextSafe(message, 'Pesan Info GTK disalin! Membuka Grup WhatsApp GTK...');
                 window.open(GTK_WA_GROUP_LINK, '_blank', 'noopener,noreferrer');
                 closeBroadcastKaldikModal();
                 return;
             }
 
-            const phone = formatPhoneWA(document.getElementById('bc-kal-phone').value);
-            if (!phone) {
+            const rawPhone = document.getElementById('bc-kal-phone').value.trim();
+            const waPhone = formatPhoneWA(rawPhone);
+            if (!waPhone) {
                 showToast('Masukkan nomor WhatsApp tujuan yang valid.', 'warning');
                 return;
             }
-            window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+            window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
             closeBroadcastKaldikModal();
+            showToast('Membuka WhatsApp untuk mengirim broadcast...', 'success');
         }
 
         function renderKalender() {
             const user = getCurrentUser();
             const canManage = canUserManageKalender(user);
             const isAdmin = user && user.role === 'Admin';
-            const isGTK = user && (user.role === 'Admin' || user.role === 'Guru');
+            const canSeeGTK = user && (user.role === 'Admin' || user.role === 'Guru' || user.role === 'Pegawai' || user.role === 'Manajemen');
 
             document.getElementById('admin-kalender-panel')?.classList.toggle('hidden', !canManage);
             document.getElementById('admin-kaldik-surat-panel')?.classList.toggle('hidden', !canManage);
             document.getElementById('th-kal-aksi')?.classList.toggle('hidden', !canManage);
 
-            const btnBc = document.getElementById('btn-broadcast-kaldik');
-            if (btnBc) {
-                btnBc.classList.toggle('hidden', !canManage);
-                if (canManage) btnBc.classList.add('flex');
+            const btnBcKaldik = document.getElementById('btn-broadcast-kaldik');
+            if (btnBcKaldik) {
+                btnBcKaldik.classList.toggle('hidden', !canManage);
+                btnBcKaldik.classList.toggle('flex', canManage);
             }
 
-            const gtkSection = document.getElementById('kaldik-gtk-section');
-            if (gtkSection) gtkSection.classList.toggle('hidden', !isGTK);
-            document.getElementById('admin-kaldik-gtk-panel')?.classList.toggle('hidden', !isAdmin);
-            const btnBcGtk = document.getElementById('btn-broadcast-gtk');
-            if (btnBcGtk) {
-                btnBcGtk.classList.toggle('hidden', !isAdmin);
-                if (isAdmin) btnBcGtk.classList.add('flex');
-            }
-
-            const kalList = JSON.parse(localStorage.getItem(STORAGE_KEYS.KALENDER) || '[]');
+            const events = JSON.parse(localStorage.getItem(STORAGE_KEYS.KALENDER) || '[]');
             const tbody = document.getElementById('table-kalender');
             if (tbody) {
-                tbody.innerHTML = kalList.map(k => `
-                    <tr class="hover:bg-cyan-50/30">
-                        <td class="py-3 px-5 font-semibold text-blue-950">${escapeHtml(k.tanggal)}</td>
-                        <td class="py-3 px-5 font-medium">${escapeHtml(k.kegiatan)}</td>
-                        <td class="py-3 px-5"><span class="px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800 text-[11px] font-bold">${escapeHtml(k.kategori)}</span></td>
-                        <td class="py-3 px-5 text-slate-600">${escapeHtml(k.keterangan || '-')}</td>
-                        ${canManage ? `
-                        <td class="py-3 px-5 text-right space-x-1">
-                            <button onclick="editKalenderEvent('${k.id}')" class="px-2 py-1 rounded bg-amber-50 text-amber-700 text-xs font-bold">Edit</button>
-                            <button onclick="deleteKalenderEvent('${k.id}')" class="px-2 py-1 rounded bg-rose-50 text-rose-700 text-xs font-bold">Hapus</button>
-                        </td>` : ''}
-                    </tr>
-                `).join('');
+                tbody.innerHTML = events.length === 0
+                    ? `<tr><td colspan="${canManage ? 5 : 4}" class="py-6 text-center text-slate-400">Belum ada agenda kalender pendidikan tercatat.</td></tr>`
+                    : events.map(ev => `
+                        <tr class="hover:bg-cyan-50/40">
+                            <td class="py-3 px-5 font-bold text-blue-950 whitespace-nowrap">${escapeHtml(ev.tanggal)}</td>
+                            <td class="py-3 px-5 font-medium text-slate-800">${escapeHtml(ev.kegiatan)}</td>
+                            <td class="py-3 px-5"><span class="px-2.5 py-0.5 rounded-full bg-cyan-100 text-cyan-800 text-[11px] font-bold">${escapeHtml(ev.kategori)}</span></td>
+                            <td class="py-3 px-5 text-slate-600">${escapeHtml(ev.keterangan || '-')}</td>
+                            ${canManage ? `
+                            <td class="py-3 px-5 text-right whitespace-nowrap space-x-1">
+                                <button onclick="editKalenderEvent('${ev.id}')" class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-xs font-bold">Edit</button>
+                                <button onclick="deleteKalenderEvent('${ev.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">Hapus</button>
+                            </td>` : ''}
+                        </tr>
+                    `).join('');
             }
 
-            const suratList = JSON.parse(localStorage.getItem(STORAGE_KEYS.KALENDER_SURAT) || '[]');
-            const suratContainer = document.getElementById('list-kaldik-surat');
-            if (suratContainer) {
-                suratContainer.innerHTML = suratList.length === 0
-                    ? `<p class="text-xs text-slate-400 col-span-full">Belum ada surat pemberitahuan diterbitkan.</p>`
-                    : suratList.map(s => `
-                        <div class="p-4 rounded-2xl border border-blue-100 bg-blue-50/40 space-y-2 flex flex-col justify-between">
-                            <div>
-                                <span class="text-[10px] font-bold text-blue-700">${escapeHtml(s.nomor)}</span>
-                                <h4 class="font-bold text-blue-950 text-sm mt-0.5">${escapeHtml(s.perihal)}</h4>
-                                <p class="text-[11px] text-slate-500">Tujuan: ${escapeHtml(s.tujuan)}</p>
+            const letters = JSON.parse(localStorage.getItem(STORAGE_KEYS.KALENDER_SURAT) || '[]');
+            const suratListEl = document.getElementById('list-kaldik-surat');
+            if (suratListEl) {
+                suratListEl.innerHTML = letters.length === 0
+                    ? `<p class="text-xs text-slate-400 col-span-full">Belum ada surat pemberitahuan yang diterbitkan.</p>`
+                    : letters.map(s => `
+                        <div class="p-4 rounded-2xl bg-blue-50/50 border border-blue-100 flex flex-col justify-between gap-3">
+                            <div class="space-y-1">
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800">${escapeHtml(s.nomor)}</span>
+                                <h4 class="font-bold text-blue-950 text-sm">${escapeHtml(s.perihal)}</h4>
+                                <p class="text-[11px] text-slate-500">Tujuan: ${escapeHtml(s.tujuan)} • ${escapeHtml(s.tanggal || '')}</p>
                             </div>
-                            <div class="flex flex-wrap gap-1.5 pt-2">
-                                <button onclick="openSuratReviewModal('${s.id}')" class="flex-1 bg-blue-600 text-white text-xs font-bold py-1.5 px-3 rounded-xl">Lihat Surat</button>
-                                ${canManage ? `<button onclick="openBroadcastKaldikModal('Assalamu\'alaikum Wr. Wb. Pemberitahuan Resmi (${escapeHtml(s.nomor)}): ${escapeHtml(s.perihal)}')" class="bg-emerald-600 text-white text-xs font-bold py-1.5 px-2.5 rounded-xl"><i class="fa-brands fa-whatsapp"></i></button>` : ''}
-                                ${canManage ? `<button onclick="deleteKaldikSurat('${s.id}')" class="bg-rose-100 text-rose-700 text-xs font-bold py-1.5 px-2.5 rounded-xl">Hapus</button>` : ''}
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-blue-100">
+                                <button onclick="openSuratReviewModal('${s.id}')" class="px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold">Lihat Surat</button>
+                                ${canManage ? `<button onclick="deleteKaldikSurat('${s.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">Hapus</button>` : ''}
                             </div>
                         </div>
                     `).join('');
             }
 
-            if (isGTK) {
-                const gtkList = JSON.parse(localStorage.getItem(STORAGE_KEYS.KALENDER_GTK) || '[]');
-                const gtkContainer = document.getElementById('list-kaldik-gtk');
-                if (gtkContainer) {
-                    gtkContainer.innerHTML = gtkList.length === 0
-                        ? `<p class="text-xs text-slate-400 col-span-full">Belum ada info kegiatan GTK yang diterbitkan.</p>`
-                        : gtkList.map(g => `
-                            <div class="p-4 rounded-2xl border border-indigo-200 bg-white shadow-sm space-y-2 flex flex-col justify-between">
-                                <div class="space-y-1">
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Kepada: ${escapeHtml(g.kepada)}</span>
-                                        <span class="text-[10px] text-slate-400">${escapeHtml(g.tanggal || '')}</span>
-                                    </div>
-                                    <h4 class="font-bold text-blue-950 text-sm">${escapeHtml(g.namaKegiatan)}</h4>
-                                    <p class="text-xs text-slate-700 whitespace-pre-line">${escapeHtml(g.isiKegiatan)}</p>
-                                    ${g.file ? `
-                                        <a href="${g.file.dataUrl}" download="${escapeHtml(g.file.name)}" class="inline-flex items-center gap-1.5 mt-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100">
-                                            <i class="fa-solid fa-file-arrow-down"></i> ${escapeHtml(g.file.name)}
-                                        </a>
-                                    ` : ''}
+            const gtkSection = document.getElementById('kaldik-gtk-section');
+            if (gtkSection) gtkSection.classList.toggle('hidden', !canSeeGTK);
+            document.getElementById('admin-kaldik-gtk-panel')?.classList.toggle('hidden', !isAdmin);
+
+            const btnBcGtk = document.getElementById('btn-broadcast-gtk');
+            if (btnBcGtk) {
+                btnBcGtk.classList.toggle('hidden', !isAdmin);
+                btnBcGtk.classList.toggle('flex', isAdmin);
+            }
+
+            const gtkListEl = document.getElementById('list-kaldik-gtk');
+            if (gtkListEl && canSeeGTK) {
+                const gtkItems = JSON.parse(localStorage.getItem(STORAGE_KEYS.KALENDER_GTK) || '[]');
+                gtkListEl.innerHTML = gtkItems.length === 0
+                    ? `<p class="text-xs text-slate-400 col-span-full">Belum ada info kegiatan GTK yang diterbitkan.</p>`
+                    : gtkItems.map(g => `
+                        <div class="bg-white p-4 rounded-2xl border border-indigo-100 shadow-sm flex flex-col justify-between gap-3">
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">Kepada: ${escapeHtml(g.kepada)}</span>
+                                    <span class="text-[10px] text-slate-400">${escapeHtml(g.tanggal || '')}</span>
                                 </div>
-                                ${isAdmin ? `
-                                <div class="flex gap-1.5 pt-2 border-t border-slate-100">
-                                    <button onclick="openBroadcastGTKModal('${g.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-1.5 px-3 rounded-xl flex items-center justify-center gap-1">
-                                        <i class="fa-brands fa-whatsapp"></i> Kirim ke Grup GTK
-                                    </button>
-                                    <button onclick="deleteKaldikGTKInfo('${g.id}')" class="bg-rose-50 text-rose-700 text-xs font-bold py-1.5 px-2.5 rounded-xl">Hapus</button>
-                                </div>` : ''}
+                                <h4 class="font-bold text-blue-950 text-sm">${escapeHtml(g.namaKegiatan)}</h4>
+                                <p class="text-xs text-slate-600 whitespace-pre-line">${escapeHtml(g.isiKegiatan)}</p>
+                                ${g.file ? `<a href="${g.file.dataUrl}" download="${escapeHtml(g.file.name)}" class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 hover:underline pt-1"><i class="fa-solid fa-paperclip"></i> Unduh Lampiran: ${escapeHtml(g.file.name)}</a>` : ''}
                             </div>
-                        `).join('');
-                }
+                            <div class="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-indigo-50">
+                                <button onclick="openBroadcastGTKModal('${g.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1"><i class="fa-brands fa-whatsapp"></i> Kirim Grup WA GTK</button>
+                                ${isAdmin ? `<button onclick="deleteKaldikGTKInfo('${g.id}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">Hapus</button>` : ''}
+                            </div>
+                        </div>
+                    `).join('');
             }
         }
 
         // ==========================================
         // MODUL 4: PPDB
         // ==========================================
+        function canUserManagePPDB(user) {
+            if (!user) return false;
+            return user.role === 'Admin' || (user.role === 'Guru' && Boolean(user.canManagePPDB));
+        }
+
         function savePPDBInfo(event) {
             event.preventDefault();
+            const user = getCurrentUser();
+            if (!canUserManagePPDB(user)) {
+                showToast('Anda tidak memiliki izin mengelola informasi PPDB.', 'error');
+                return;
+            }
             const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
             info.title = document.getElementById('edit-ppdb-title').value.trim();
             info.desc = document.getElementById('edit-ppdb-desc').value.trim();
             localStorage.setItem(STORAGE_KEYS.PPDB_INFO, JSON.stringify(info));
             renderPPDB();
-            showToast('Informasi PPDB diperbarui.', 'success');
+            showToast('Informasi PPDB diperbarui dan disinkronkan ke seluruh perangkat.', 'success');
         }
 
         function handlePPDBFlyerUpload(event) {
@@ -4456,6 +4500,7 @@
                 info.flyerDataUrl = e.target.result;
                 localStorage.setItem(STORAGE_KEYS.PPDB_INFO, JSON.stringify(info));
                 renderPPDB();
+                showToast('Gambar / brosur PPDB berhasil diunggah.', 'success');
             };
             reader.readAsDataURL(file);
         }
@@ -4464,28 +4509,118 @@
             const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
             info.flyerDataUrl = '';
             localStorage.setItem(STORAGE_KEYS.PPDB_INFO, JSON.stringify(info));
+            const inp = document.getElementById('ppdb-flyer-input');
+            if (inp) inp.value = '';
             renderPPDB();
         }
 
-        function togglePPDBFieldOptionsInput() {}
+        function handlePPDBPdfUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
+                info.pdfFile = { name: file.name, dataUrl: e.target.result };
+                localStorage.setItem(STORAGE_KEYS.PPDB_INFO, JSON.stringify(info));
+                renderPPDB();
+                showToast('Dokumen PDF PPDB berhasil diunggah.', 'success');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearPPDBPdf() {
+            const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
+            info.pdfFile = null;
+            localStorage.setItem(STORAGE_KEYS.PPDB_INFO, JSON.stringify(info));
+            const inp = document.getElementById('ppdb-pdf-input');
+            if (inp) inp.value = '';
+            renderPPDB();
+        }
+
+        function openPPDBPdfPreview() {
+            const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
+            if (!info.pdfFile || !info.pdfFile.dataUrl) return;
+            document.getElementById('srm-nomor').textContent = 'Dokumen Informasi PPDB';
+            document.getElementById('srm-title').textContent = info.pdfFile.name || 'Informasi PPDB (PDF)';
+            document.getElementById('srm-tujuan').textContent = 'SMPIT Insan Mulia Surakarta';
+            document.getElementById('srm-body').innerHTML = `<iframe src="${info.pdfFile.dataUrl}" class="w-full h-[65vh] rounded-2xl border bg-white"></iframe>`;
+            document.getElementById('srm-footer').innerHTML = `
+                <a href="${info.pdfFile.dataUrl}" download="${escapeHtml(info.pdfFile.name || 'Info_PPDB.pdf')}" class="bg-emerald-600 text-white text-xs font-bold px-4 py-2 rounded-xl"><i class="fa-solid fa-download mr-1"></i> Unduh PDF</a>
+                <button type="button" onclick="closeSuratReviewModal()" class="bg-slate-200 text-slate-700 text-xs font-bold px-4 py-2 rounded-xl">Tutup</button>
+            `;
+            document.getElementById('surat-review-modal').classList.remove('hidden');
+        }
+
+        function togglePPDBFieldOptionsInput() {
+            const type = document.getElementById('ppdb-field-type')?.value;
+            const inp = document.getElementById('ppdb-field-placeholder');
+            if (!inp) return;
+            inp.placeholder = type === 'select'
+                ? 'Masukkan pilihan dropdown dipisah koma (Contoh: Reguler, Tahfidz, Prestasi)'
+                : 'Teks petunjuk pengisian / placeholder (opsional)';
+        }
 
         function savePPDBFormField(event) {
             event.preventDefault();
+            const user = getCurrentUser();
+            if (!canUserManagePPDB(user)) {
+                showToast('Anda tidak memiliki izin mengubah formulir PPDB.', 'error');
+                return;
+            }
+            const editId = document.getElementById('ppdb-field-edit-id').value;
             const label = document.getElementById('ppdb-field-label').value.trim();
             const type = document.getElementById('ppdb-field-type').value;
             const extra = document.getElementById('ppdb-field-placeholder').value.trim();
+            const required = document.getElementById('ppdb-field-required').checked;
             const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
-            fields.push({
-                id: 'ppdb_f_' + Date.now(),
+
+            const fieldObj = {
+                id: editId || 'ppdb_f_' + Date.now(),
                 label,
                 type,
                 placeholder: type === 'select' ? '' : extra,
                 options: type === 'select' ? extra.split(',').map(s => s.trim()).filter(Boolean) : [],
-                required: true
-            });
+                required
+            };
+
+            if (editId) {
+                const idx = fields.findIndex(f => f.id === editId);
+                if (idx >= 0) fields[idx] = fieldObj;
+            } else {
+                fields.push(fieldObj);
+            }
+
             localStorage.setItem(STORAGE_KEYS.PPDB_FIELDS, JSON.stringify(fields));
-            event.target.reset();
+            resetPPDBFieldEditor();
             renderPPDB();
+            showToast(editId ? 'Kolom formulir PPDB diperbarui.' : 'Kolom formulir PPDB berhasil ditambahkan.', 'success');
+        }
+
+        function editPPDBField(id) {
+            const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
+            const f = fields.find(x => x.id === id);
+            if (!f) return;
+            document.getElementById('ppdb-field-edit-id').value = f.id;
+            document.getElementById('ppdb-field-label').value = f.label;
+            document.getElementById('ppdb-field-type').value = f.type || 'text';
+            document.getElementById('ppdb-field-placeholder').value = f.type === 'select'
+                ? (f.options || []).join(', ')
+                : (f.placeholder || '');
+            document.getElementById('ppdb-field-required').checked = Boolean(f.required);
+            document.getElementById('btn-ppdb-field-submit').textContent = 'Simpan Kolom';
+            document.getElementById('btn-ppdb-field-cancel').classList.remove('hidden');
+            togglePPDBFieldOptionsInput();
+        }
+
+        function resetPPDBFieldEditor() {
+            document.getElementById('ppdb-field-edit-id').value = '';
+            document.getElementById('ppdb-field-label').value = '';
+            document.getElementById('ppdb-field-type').value = 'text';
+            document.getElementById('ppdb-field-placeholder').value = '';
+            document.getElementById('ppdb-field-required').checked = true;
+            document.getElementById('btn-ppdb-field-submit').textContent = '+ Tambah Kolom';
+            document.getElementById('btn-ppdb-field-cancel').classList.add('hidden');
+            togglePPDBFieldOptionsInput();
         }
 
         function deletePPDBField(id) {
@@ -4497,7 +4632,9 @@
 
         function resetPPDBFieldsDefault() {
             localStorage.setItem(STORAGE_KEYS.PPDB_FIELDS, JSON.stringify(DEFAULT_PPDB_FIELDS));
+            resetPPDBFieldEditor();
             renderPPDB();
+            showToast('Kolom formulir PPDB dikembalikan ke pengaturan awal.', 'info');
         }
 
         function submitPPDBForm(event) {
@@ -4522,14 +4659,87 @@
 
         function renderPPDB() {
             const user = getCurrentUser();
-            const isAdmin = user && user.role === 'Admin';
+            const canManagePPDB = canUserManagePPDB(user);
             const canViewApplicants = user && (user.role === 'Admin' || user.role === 'Manajemen');
             const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
             const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
             const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_LIST) || '[]');
 
             document.getElementById('ppdb-display-title').textContent = info.title || 'Penerimaan Peserta Didik Baru (PPDB)';
-// ... existing code ... -->
+            document.getElementById('ppdb-display-desc').textContent = info.desc || '';
+
+            const flyerWrap = document.getElementById('ppdb-flyer-display-wrap');
+            const flyerImg = document.getElementById('ppdb-flyer-display');
+            if (info.flyerDataUrl) {
+                flyerImg.src = info.flyerDataUrl;
+                flyerWrap.classList.remove('hidden');
+            } else {
+                flyerWrap.classList.add('hidden');
+            }
+
+            const pdfWrap = document.getElementById('ppdb-pdf-display-wrap');
+            if (info.pdfFile && info.pdfFile.dataUrl) {
+                document.getElementById('ppdb-pdf-display-name').textContent = info.pdfFile.name || 'Info_PPDB.pdf';
+                const dlLink = document.getElementById('ppdb-pdf-download-link');
+                dlLink.href = info.pdfFile.dataUrl;
+                dlLink.download = info.pdfFile.name || 'Info_PPDB.pdf';
+                pdfWrap.classList.remove('hidden');
+            } else {
+                pdfWrap.classList.add('hidden');
+            }
+
+            const managePanel = document.getElementById('admin-ppdb-info-panel');
+            if (managePanel) {
+                managePanel.classList.toggle('hidden', !canManagePPDB);
+                if (canManagePPDB) {
+                    document.getElementById('edit-ppdb-title').value = info.title || '';
+                    document.getElementById('edit-ppdb-desc').value = info.desc || '';
+                    const pdfEditBadge = document.getElementById('ppdb-pdf-edit-badge');
+                    if (pdfEditBadge) {
+                        if (info.pdfFile && info.pdfFile.name) {
+                            pdfEditBadge.textContent = `PDF terpasang: ${info.pdfFile.name}`;
+                            pdfEditBadge.classList.remove('hidden');
+                        } else {
+                            pdfEditBadge.classList.add('hidden');
+                        }
+                    }
+                    const fieldsListEl = document.getElementById('admin-ppdb-fields-list');
+                    if (fieldsListEl) {
+                        fieldsListEl.innerHTML = fields.map((f, idx) => `
+                            <div class="flex items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
+                                <span class="truncate"><strong>${idx + 1}.</strong> ${escapeHtml(f.label)} <span class="text-slate-400">(${escapeHtml(f.type)}${f.required ? ' • Wajib' : ''})</span></span>
+                                <div class="flex gap-1.5 shrink-0">
+                                    <button type="button" onclick="editPPDBField('${f.id}')" class="text-amber-600 font-bold">Edit</button>
+                                    <button type="button" onclick="deletePPDBField('${f.id}')" class="text-rose-600 font-bold">Hapus</button>
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                }
+            }
+
+            const dynContainer = document.getElementById('dynamic-ppdb-fields-container');
+            if (dynContainer) {
+                dynContainer.innerHTML = fields.map(f => {
+                    const reqAttr = f.required ? 'required' : '';
+                    let inputHtml = '';
+                    if (f.type === 'textarea') {
+                        inputHtml = `<textarea id="dyn_${f.id}" rows="2" ${reqAttr} placeholder="${escapeHtml(f.placeholder || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-500"></textarea>`;
+                    } else if (f.type === 'select') {
+                        const opts = (f.options || []).map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+                        inputHtml = `<select id="dyn_${f.id}" ${reqAttr} class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-emerald-500">${opts}</select>`;
+                    } else {
+                        inputHtml = `<input type="${escapeHtml(f.type || 'text')}" id="dyn_${f.id}" ${reqAttr} placeholder="${escapeHtml(f.placeholder || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-500">`;
+                    }
+                    return `
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">${escapeHtml(f.label)} ${f.required ? '<span class="text-rose-500">*</span>' : ''}</label>
+                            ${inputHtml}
+                        </div>
+                    `;
+                }).join('');
+            }
+
             document.getElementById('ppdb-count').textContent = list.length;
             const applicantsCard = document.getElementById('ppdb-applicants-card');
             if (applicantsCard) applicantsCard.classList.toggle('hidden', !canViewApplicants);
@@ -4863,6 +5073,7 @@
                 canAccessSekolahAman: document.getElementById('part-perm-sa').checked,
                 canAccessBukuTamu: document.getElementById('part-perm-bt').checked,
                 canManageKalender: document.getElementById('part-perm-kal').checked,
+                canManagePPDB: document.getElementById('part-perm-ppdb').checked,
                 updatedAt: Date.now()
             };
 
@@ -4896,6 +5107,7 @@
             document.getElementById('part-perm-sa').checked = Boolean(u.canAccessSekolahAman);
             document.getElementById('part-perm-bt').checked = Boolean(u.canAccessBukuTamu);
             document.getElementById('part-perm-kal').checked = Boolean(u.canManageKalender);
+            document.getElementById('part-perm-ppdb').checked = Boolean(u.canManagePPDB);
             document.getElementById('btn-part-cancel').classList.remove('hidden');
             togglePartisipanEmailField();
         }
@@ -4966,6 +5178,7 @@ Admin SMPIT Insan Mulia Surakarta`;
             document.getElementById('part-perm-sa').checked = false;
             document.getElementById('part-perm-bt').checked = false;
             document.getElementById('part-perm-kal').checked = false;
+            document.getElementById('part-perm-ppdb').checked = false;
             document.getElementById('btn-part-cancel').classList.add('hidden');
         }
 
@@ -5028,6 +5241,7 @@ Admin SMPIT Insan Mulia Surakarta`;
                 if (u.canAccessSekolahAman) tugas.push('Sekolah Aman');
                 if (u.canAccessBukuTamu) tugas.push('Buku Tamu');
                 if (u.canManageKalender) tugas.push('Kalender');
+                if (u.canManagePPDB) tugas.push('Panitia PPDB');
                 return `
                     <tr class="hover:bg-blue-50/40">
                         <td class="py-3 px-5">
