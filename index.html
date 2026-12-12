@@ -1011,7 +1011,7 @@
                             <label class="block text-xs font-semibold text-slate-600 mb-1">Nomor HP / WhatsApp</label>
                             <input type="tel" id="part-phone" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none">
                         </div>
-                            <div class="grid grid-cols-2 gap-3">
+                        <div class="grid grid-cols-2 gap-3">
                             <div>
                                 <label class="block text-xs font-semibold text-slate-600 mb-1">Username <span class="text-rose-500">*</span></label>
                                 <input type="text" id="part-username" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none">
@@ -1937,7 +1937,7 @@
                             <i id="prof-eye-icon" class="fa-regular fa-eye"></i>
                         </button>
                     </div>
-                    <p class="text-[11px] text-slate-400 mt-1">Perubahan profil & password otomatis tersinkron ke seluruh perangkat dan browser lain.</p>
+                    <p class="text-[11px] text-slate-400 mt-1">Jika password diganti, password default tidak berlaku lagi. Perubahan otomatis tersinkron ke seluruh perangkat.</p>
                 </div>
                 <div class="flex gap-2 pt-1">
                     <button type="button" onclick="closeProfileModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
@@ -2657,6 +2657,7 @@
                         phone: '081234567890',
                         username: 'admin',
                         password: '123',
+                        passwordChanged: false,
                         approved: true,
                         canAccessRuangBahagia: true,
                         canAccessSekolahAman: true,
@@ -2676,6 +2677,7 @@
                         phone: '081234567890',
                         username: 'admin',
                         password: '123',
+                        passwordChanged: false,
                         approved: true,
                         canAccessRuangBahagia: true,
                         canAccessSekolahAman: true,
@@ -3042,7 +3044,7 @@
                 const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
                 const normalizedLogin = loginInput.toLowerCase();
 
-                // Cocokkan user berdasarkan username atau email, serta izinkan password akun maupun password default lintas perangkat
+                // Cocokkan user berdasarkan username atau email; password default hanya berlaku jika password belum pernah diganti
                 let found = users.find(u => {
                     const matchIdentity =
                         (u.username && u.username.trim().toLowerCase() === normalizedLogin) ||
@@ -3051,11 +3053,13 @@
                     const storedPass = String(u.password || '').trim();
                     const isAdminAccount = u.role === 'Admin' || (u.username && u.username.trim().toLowerCase() === 'admin');
                     const fallbackDefault = isAdminAccount ? DEFAULT_ADMIN_PASSWORD : DEFAULT_USER_PASSWORD;
-                    return storedPass === passwordInput || passwordInput === fallbackDefault;
+                    const isDefaultStillValid = !u.passwordChanged && storedPass === fallbackDefault;
+                    return storedPass === passwordInput || (isDefaultStillValid && passwordInput === fallbackDefault);
                 });
 
-                // Jaminan akun Admin bawaan selalu dapat diakses dari perangkat/browser mana pun
-                if (!found && normalizedLogin === 'admin' && passwordInput === DEFAULT_ADMIN_PASSWORD) {
+                // Jaminan akun Admin bawaan hanya jika belum ada akun admin dengan password yang sudah diubah
+                const existingAdminWithCustomPass = users.find(u => u.username && u.username.toLowerCase() === 'admin' && u.passwordChanged);
+                if (!found && !existingAdminWithCustomPass && normalizedLogin === 'admin' && passwordInput === DEFAULT_ADMIN_PASSWORD) {
                     found = users.find(u => u.username && u.username.toLowerCase() === 'admin');
                     if (!found) {
                         found = {
@@ -3066,6 +3070,7 @@
                             phone: '081234567890',
                             username: 'admin',
                             password: DEFAULT_ADMIN_PASSWORD,
+                            passwordChanged: false,
                             approved: true,
                             canAccessRuangBahagia: true,
                             canAccessSekolahAman: true,
@@ -3107,7 +3112,8 @@
             const email = document.getElementById('reg-email').value.trim();
             const phone = document.getElementById('reg-phone').value.trim();
             const username = document.getElementById('reg-username').value.trim();
-            const password = document.getElementById('reg-password').value.trim() || DEFAULT_USER_PASSWORD;
+            const rawPasswordInput = document.getElementById('reg-password').value.trim();
+            const password = rawPasswordInput || DEFAULT_USER_PASSWORD;
 
             if (typeof window.pullCloudNow === 'function') {
                 await Promise.race([
@@ -3131,6 +3137,7 @@
                 phone,
                 username,
                 password,
+                passwordChanged: Boolean(rawPasswordInput && rawPasswordInput !== DEFAULT_USER_PASSWORD),
                 approved: !needsApproval,
                 canAccessRuangBahagia: false,
                 canAccessSekolahAman: false,
@@ -3147,7 +3154,7 @@
             event.target.reset();
 
             if (needsApproval) {
-                showToast('Pendaftaran berhasil! Akun telah tersinkron dan menunggu persetujuan Administrator.', 'info');
+                showToast('Pendaftaran berhasil! Setelah disetujui Admin, notifikasi akan dikirim ke Email / WhatsApp Anda.', 'info');
                 switchAuthTab('login');
             } else {
                 setCurrentUser(newUser);
@@ -3189,7 +3196,10 @@
             const newUsername = document.getElementById('prof-username').value.trim();
             const newEmail = document.getElementById('prof-email').value.trim();
             const newPhone = document.getElementById('prof-phone').value.trim();
-            const newPassword = document.getElementById('prof-password').value.trim() || (current.role === 'Admin' ? DEFAULT_ADMIN_PASSWORD : DEFAULT_USER_PASSWORD);
+            const isAdminAccount = current.role === 'Admin' || (current.username && current.username.toLowerCase() === 'admin');
+            const fallbackDefault = isAdminAccount ? DEFAULT_ADMIN_PASSWORD : DEFAULT_USER_PASSWORD;
+            const rawNewPass = document.getElementById('prof-password').value.trim();
+            const newPassword = rawNewPass || current.password || fallbackDefault;
 
             const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
             const duplicate = users.find(u => u.id !== current.id && u.username && u.username.trim().toLowerCase() === newUsername.toLowerCase());
@@ -3199,13 +3209,16 @@
             }
 
             const idx = users.findIndex(u => u.id === current.id || (u.username && u.username.toLowerCase() === current.username.toLowerCase()));
+            const prevUser = idx >= 0 ? users[idx] : current;
+            const isPasswordModified = newPassword !== fallbackDefault || Boolean(prevUser.passwordChanged && newPassword !== prevUser.password);
             const updatedUser = {
-                ...(idx >= 0 ? users[idx] : current),
+                ...prevUser,
                 nama: newNama,
                 username: newUsername,
                 email: newEmail,
                 phone: newPhone,
                 password: newPassword,
+                passwordChanged: isPasswordModified || Boolean(prevUser.passwordChanged && newPassword !== fallbackDefault),
                 updatedAt: Date.now()
             };
 
@@ -3223,7 +3236,7 @@
             updateAuthUI();
             if (currentActiveView === 'partisipan') renderPartisipan();
             closeProfileModal();
-            showToast('Profil & password Anda berhasil diperbarui dan disinkronkan!', 'success');
+            showToast('Profil & password Anda berhasil diperbarui! Password default dinonaktifkan jika sudah diganti.', 'success');
         }
 
         function updateAuthUI() {
@@ -3352,23 +3365,6 @@
             event.target.reset();
             closeFeedbackModal();
             showToast(`Membuka aplikasi email untuk mengirim masukan ke ${targetEmail}...`, 'success');
-        }
-
-        function closeFeedbackModal() {
-            const modal = document.getElementById('feedback-modal');
-            if (modal) modal.classList.add('hidden');
-        }
-
-        function submitFeedbackEmail(event) {
-            event.preventDefault();
-            const nama = document.getElementById('fb-nama').value.trim();
-            const subjek = document.getElementById('fb-subjek').value.trim();
-            const pesan = document.getElementById('fb-pesan').value.trim();
-            const mailto = `mailto:smpit.insanmulia.ska@gmail.com?subject=${encodeURIComponent('[Saran Sistem] ' + subjek)}&body=${encodeURIComponent(`Pengirim: ${nama}\n\nIsi Masukan:\n${pesan}`)}`;
-            window.open(mailto, '_blank');
-            event.target.reset();
-            closeFeedbackModal();
-            showToast('Terima kasih! Saran dan masukan Anda telah disiapkan untuk dikirim.', 'success');
         }
 
         // ==========================================
@@ -4899,14 +4895,22 @@
             const id = document.getElementById('part-id').value;
             const users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]');
             const existing = id ? users.find(u => u.id === id) : null;
+            const roleVal = document.getElementById('part-role').value;
+            const usernameVal = document.getElementById('part-username').value.trim();
+            const isAdminAccount = roleVal === 'Admin' || usernameVal.toLowerCase() === 'admin';
+            const fallbackDefault = isAdminAccount ? DEFAULT_ADMIN_PASSWORD : DEFAULT_USER_PASSWORD;
+            const newPasswordVal = document.getElementById('part-password').value.trim() || fallbackDefault;
+            const isPasswordChanged = newPasswordVal !== fallbackDefault || Boolean(existing && existing.passwordChanged && newPasswordVal !== fallbackDefault);
+
             const obj = {
                 id: id || 'usr-' + Date.now(),
                 nama: document.getElementById('part-nama').value.trim(),
-                role: document.getElementById('part-role').value,
+                role: roleVal,
                 email: document.getElementById('part-email').value.trim(),
                 phone: document.getElementById('part-phone').value.trim(),
-                username: document.getElementById('part-username').value.trim(),
-                password: document.getElementById('part-password').value.trim() || DEFAULT_USER_PASSWORD,
+                username: usernameVal,
+                password: newPasswordVal,
+                passwordChanged: isPasswordChanged,
                 approved: existing ? Boolean(existing.approved) : true,
                 canAccessRuangBahagia: document.getElementById('part-perm-rb').checked,
                 canAccessSekolahAman: document.getElementById('part-perm-sa').checked,
@@ -4940,12 +4944,45 @@
             document.getElementById('part-email').value = u.email || '';
             document.getElementById('part-phone').value = u.phone || '';
             document.getElementById('part-username').value = u.username;
-            document.getElementById('part-password').value = u.password;
+            document.getElementById('part-password').value = u.password || (u.role === 'Admin' ? DEFAULT_ADMIN_PASSWORD : DEFAULT_USER_PASSWORD);
             document.getElementById('part-perm-rb').checked = Boolean(u.canAccessRuangBahagia);
             document.getElementById('part-perm-sa').checked = Boolean(u.canAccessSekolahAman);
             document.getElementById('part-perm-bt').checked = Boolean(u.canAccessBukuTamu);
             document.getElementById('part-perm-kal').checked = Boolean(u.canManageKalender);
             document.getElementById('btn-part-cancel').classList.remove('hidden');
+            togglePartisipanEmailField();
+        }
+
+        function sendAccountApprovalNotification(userObj) {
+            if (!userObj) return;
+            const appUrl = window.location.href.split('?')[0].split('#')[0];
+            const subject = 'Persetujuan Akun Sistem Manajemen SMPIT Insan Mulia Surakarta';
+            const messageText =
+`Assalamu'alaikum Wr. Wb.
+Yth. Bapak/Ibu ${userObj.nama} (${userObj.role}),
+
+Selamat! Pendaftaran akun Anda pada *Sistem Manajemen SMPIT Insan Mulia Surakarta* telah *DISETUJUI* oleh Administrator dan sudah aktif digunakan.
+
+Berikut detail akses masuk Anda:
+• Link Aplikasi: ${appUrl}
+• Username: ${userObj.username}
+• Email Terdaftar: ${userObj.email || '-'}
+
+Silakan masuk menggunakan username/email dan password yang telah Anda daftarkan dari browser maupun perangkat Anda.
+
+Wassalamu'alaikum Wr. Wb.
+Admin SMPIT Insan Mulia Surakarta`;
+
+            const waPhone = formatPhoneWA(userObj.phone);
+            if (waPhone) {
+                window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(messageText)}`, '_blank', 'noopener,noreferrer');
+            }
+            if (userObj.email) {
+                const mailtoUrl = `mailto:${encodeURIComponent(userObj.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(messageText.replace(/\*/g, ''))}`;
+                setTimeout(() => {
+                    window.location.href = mailtoUrl;
+                }, waPhone ? 600 : 50);
+            }
         }
 
         function approveGuruPartisipan(id) {
@@ -4959,7 +4996,8 @@
                     window.pushCollectionToCloud(STORAGE_KEYS.USERS, JSON.stringify(users));
                 }
                 renderPartisipan();
-                showToast(`Akun ${users[idx].nama} telah disetujui dan siap digunakan di semua perangkat.`, 'success');
+                sendAccountApprovalNotification(users[idx]);
+                showToast(`Akun ${users[idx].nama} disetujui & notifikasi dikirim ke WhatsApp/Email terdaftar.`, 'success');
             }
         }
 
@@ -5058,7 +5096,7 @@
                             <div>${escapeHtml(u.phone || '-')}</div>
                         </td>
                         <td class="py-3 px-5 text-right space-x-1">
-                            ${!u.approved ? `<button onclick="approveGuruPartisipan('${u.id}')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold">Setujui</button>` : ''}
+                            ${!u.approved ? `<button onclick="approveGuruPartisipan('${u.id}')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold" title="Setujui Akun & Kirim Notifikasi WA/Email">Setujui</button>` : (u.role === 'Guru' ? `<button onclick="sendAccountApprovalNotification(JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '[]').find(x => x.id === '${u.id}'))" class="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 font-bold" title="Kirim Ulang Notifikasi Akun Aktif ke WA/Email"><i class="fa-solid fa-paper-plane"></i> Notif</button>` : '')}
                             <button onclick="editPartisipan('${u.id}')" class="px-2.5 py-1 rounded bg-amber-50 text-amber-700 font-bold">Edit</button>
                             ${u.username !== 'admin' ? `<button onclick="deletePartisipan('${u.id}')" class="px-2.5 py-1 rounded bg-rose-50 text-rose-700 font-bold">Hapus</button>` : ''}
                         </td>
