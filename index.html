@@ -1840,12 +1840,6 @@
                         </button>
                     </div>
                 </div>
-                <div class="bg-blue-50/80 border border-blue-100 rounded-xl p-2.5 text-[11px] text-blue-900 flex items-start gap-2">
-                    <i class="fa-solid fa-circle-info text-blue-600 mt-0.5"></i>
-                    <div>
-                        <strong>Info Masuk Lintas Perangkat:</strong> Gunakan akun yang terdaftar di sistem, atau password default user (<strong>123456</strong>) / Admin (<strong>admin</strong> / <strong>123</strong>).
-                    </div>
-                </div>
                 <button type="submit" id="btn-submit-login" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition-all text-sm">
                     Masuk ke Sistem
                 </button>
@@ -1949,6 +1943,45 @@
                     <button type="button" onclick="closeProfileModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
                     <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl shadow text-sm">
                         <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Perubahan Profil
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL KIRIM SARAN & MASUKAN                -->
+    <!-- ========================================== -->
+    <div id="feedback-modal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-blue-100 relative fade-in max-h-[92vh] overflow-y-auto">
+            <button onclick="closeFeedbackModal()" class="absolute top-5 right-5 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <div class="flex items-center gap-3 mb-5 pr-8">
+                <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center text-xl shrink-0">
+                    <i class="fa-solid fa-envelope-open-text"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-blue-950 text-base">Kirim Saran atau Masukan</h3>
+                </div>
+            </div>
+            <form onsubmit="submitFeedbackEmail(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Pengirim <span class="text-rose-500">*</span></label>
+                    <input type="text" id="fb-nama" required placeholder="Masukkan nama lengkap Anda" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-blue-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Kategori / Perihal <span class="text-rose-500">*</span></label>
+                    <input type="text" id="fb-subjek" required placeholder="Contoh: Saran Pengembangan Fitur / Masukan Layanan" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-blue-500 outline-none text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Isi Saran atau Masukan <span class="text-rose-500">*</span></label>
+                    <textarea id="fb-pesan" rows="4" required placeholder="Tuliskan saran, kritik membangun, atau masukan Anda untuk SMPIT Insan Mulia Surakarta..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-blue-500 outline-none text-sm"></textarea>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeFeedbackModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
+                    <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl shadow text-sm flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-paper-plane"></i> Kirim ke Email
                     </button>
                 </div>
             </form>
@@ -3294,7 +3327,31 @@
         // ==========================================
         function openFeedbackModal() {
             const modal = document.getElementById('feedback-modal');
-            if (modal) modal.classList.remove('hidden');
+            if (!modal) return;
+            const user = getCurrentUser();
+            const namaInp = document.getElementById('fb-nama');
+            if (user && namaInp && !namaInp.value) {
+                namaInp.value = user.nama || '';
+            }
+            modal.classList.remove('hidden');
+        }
+
+        function closeFeedbackModal() {
+            const modal = document.getElementById('feedback-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function submitFeedbackEmail(event) {
+            event.preventDefault();
+            const nama = document.getElementById('fb-nama').value.trim();
+            const subjek = document.getElementById('fb-subjek').value.trim();
+            const pesan = document.getElementById('fb-pesan').value.trim();
+            const targetEmail = 'wahyudi5111@admin.smp.belajar.id';
+            const mailto = `mailto:${targetEmail}?subject=${encodeURIComponent('[Saran & Masukan Sistem SMPIT] ' + subjek)}&body=${encodeURIComponent(`Assalamu'alaikum Wr. Wb.\n\nPengirim: ${nama}\nPerihal: ${subjek}\n\nIsi Saran / Masukan:\n${pesan}\n\n---\nDikirim melalui Sistem Manajemen SMPIT Insan Mulia Surakarta`)}`;
+            window.location.href = mailto;
+            event.target.reset();
+            closeFeedbackModal();
+            showToast(`Membuka aplikasi email untuk mengirim masukan ke ${targetEmail}...`, 'success');
         }
 
         function closeFeedbackModal() {
