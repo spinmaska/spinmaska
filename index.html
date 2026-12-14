@@ -862,9 +862,17 @@
                     </div>
 
                     <div id="ppdb-applicants-card" class="hidden bg-white p-6 rounded-3xl border border-blue-100 shadow-sm space-y-3">
-                        <div class="flex items-center justify-between">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <h3 class="font-bold text-blue-950 text-sm">Data Pendaftar Masuk</h3>
-                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold"><span id="ppdb-count">0</span> Pendaftar</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button type="button" onclick="exportPPDBApplicantsExcel()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm" title="Unduh Rekap Pendaftar dalam Format Excel">
+                                    <i class="fa-solid fa-file-excel"></i> Unduh Excel
+                                </button>
+                                <button type="button" onclick="exportPPDBApplicantsWord()" class="px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold flex items-center gap-1 shadow-sm" title="Unduh Rekap Pendaftar dalam Format Word">
+                                    <i class="fa-solid fa-file-word"></i> Unduh Word
+                                </button>
+                                <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold"><span id="ppdb-count">0</span> Pendaftar</span>
+                            </div>
                         </div>
                         <div id="list-ppdb-applicants" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
                     </div>
@@ -4797,10 +4805,131 @@
             showToast('Kolom formulir PPDB dikembalikan ke pengaturan awal.', 'info');
         }
 
+        function canUserViewPPDBApplicants(user) {
+            if (!user) return false;
+            return user.role === 'Admin' || user.role === 'Manajemen' || (user.role === 'Guru' && Boolean(user.canManagePPDB));
+        }
+
+        function exportPPDBApplicantsExcel() {
+            const user = getCurrentUser();
+            if (!canUserViewPPDBApplicants(user)) {
+                showToast('Anda tidak memiliki izin mengunduh rekap pendaftar PPDB.', 'error');
+                return;
+            }
+            const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_LIST) || '[]');
+            const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
+            if (list.length === 0) {
+                showToast('Belum ada data pendaftar PPDB untuk diunduh.', 'warning');
+                return;
+            }
+            if (typeof XLSX === 'undefined') {
+                showToast('Pustaka Excel sedang dimuat, silakan coba beberapa detik lagi.', 'warning');
+                return;
+            }
+
+            const headerKeys = fields.map(f => f.label);
+            list.forEach(item => {
+                Object.keys(item.answers || {}).forEach(k => {
+                    if (!headerKeys.includes(k)) headerKeys.push(k);
+                });
+            });
+
+            const rows = list.map((item, index) => {
+                const row = {
+                    'No': index + 1,
+                    'Tanggal Daftar': item.waktu || '-'
+                };
+                headerKeys.forEach(k => {
+                    const val = (item.answers || {})[k];
+                    if (val && typeof val === 'object' && val.dataUrl) {
+                        row[k] = `[Lampiran Gambar: ${val.name || 'gambar.png'}]`;
+                    } else {
+                        row[k] = val || '-';
+                    }
+                });
+                return row;
+            });
+
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Rekap Pendaftar PPDB');
+            XLSX.writeFile(wb, `Rekap_Pendaftar_PPDB_SMPIT_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            showToast('Rekap pendaftar PPDB berhasil diunduh dalam format Excel (.xlsx).', 'success');
+        }
+
+        function exportPPDBApplicantsWord() {
+            const user = getCurrentUser();
+            if (!canUserViewPPDBApplicants(user)) {
+                showToast('Anda tidak memiliki izin mengunduh rekap pendaftar PPDB.', 'error');
+                return;
+            }
+            const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_LIST) || '[]');
+            const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
+            const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
+            if (list.length === 0) {
+                showToast('Belum ada data pendaftar PPDB untuk diunduh.', 'warning');
+                return;
+            }
+
+            const headerKeys = fields.map(f => f.label);
+            list.forEach(item => {
+                Object.keys(item.answers || {}).forEach(k => {
+                    if (!headerKeys.includes(k)) headerKeys.push(k);
+                });
+            });
+
+            const thHtml = `
+                <th style="border:1px solid #334155;padding:6px;background:#e2e8f0;">No</th>
+                <th style="border:1px solid #334155;padding:6px;background:#e2e8f0;">Tanggal Daftar</th>
+                ${headerKeys.map(k => `<th style="border:1px solid #334155;padding:6px;background:#e2e8f0;">${escapeHtml(k)}</th>`).join('')}
+            `;
+
+            const trHtml = list.map((item, index) => {
+                const cells = headerKeys.map(k => {
+                    const val = (item.answers || {})[k];
+                    if (val && typeof val === 'object' && val.dataUrl) {
+                        return `<td style="border:1px solid #334155;padding:6px;text-align:center;">Terlampir (${escapeHtml(val.name || 'Gambar')})</td>`;
+                    }
+                    return `<td style="border:1px solid #334155;padding:6px;">${escapeHtml(val || '-')}</td>`;
+                }).join('');
+                return `
+                    <tr>
+                        <td style="border:1px solid #334155;padding:6px;text-align:center;">${index + 1}</td>
+                        <td style="border:1px solid #334155;padding:6px;">${escapeHtml(item.waktu || '-')}</td>
+                        ${cells}
+                    </tr>
+                `;
+            }).join('');
+
+            const docHtml = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>Rekap Pendaftar PPDB</title></head>
+                <body style="font-family:Arial,sans-serif;font-size:11pt;">
+                    <h2 style="text-align:center;margin-bottom:4px;">REKAP DATA PENDAFTAR PPDB</h2>
+                    <h3 style="text-align:center;margin-top:0;color:#1e3a8a;">SMPIT INSAN MULIA SURAKARTA</h3>
+                    <p style="text-align:center;font-size:10pt;color:#475569;">${escapeHtml(info.title || 'Penerimaan Peserta Didik Baru')} • Total Pendaftar: ${list.length} Siswa</p>
+                    <table style="width:100%;border-collapse:collapse;font-size:9.5pt;margin-top:12px;">
+                        <thead><tr>${thHtml}</tr></thead>
+                        <tbody>${trHtml}</tbody>
+                    </table>
+                </body>
+                </html>
+            `;
+
+            const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Rekap_Pendaftar_PPDB_SMPIT_${new Date().toISOString().slice(0, 10)}.doc`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Rekap pendaftar PPDB berhasil diunduh dalam format Word (.doc).', 'success');
+        }
+
         function renderPPDB() {
             const user = getCurrentUser();
             const canManage = canUserManagePPDB(user);
-            const canViewApplicants = user && (user.role === 'Admin' || user.role === 'Manajemen');
+            const canViewApplicants = canUserViewPPDBApplicants(user);
 
             const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
             const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
