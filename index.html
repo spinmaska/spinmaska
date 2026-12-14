@@ -817,6 +817,7 @@
                                     <option value="tel">Nomor HP / WA</option>
                                     <option value="textarea">Paragraf / Alamat</option>
                                     <option value="select">Pilihan Dropdown</option>
+                                    <option value="image">Unggah Gambar</option>
                                 </select>
                             </div>
                             <input type="text" id="ppdb-field-placeholder" placeholder="Keterangan / Opsi pilihan (pisahkan dengan koma)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-emerald-500">
@@ -4631,31 +4632,91 @@
             const type = document.getElementById('ppdb-field-type')?.value;
             const inp = document.getElementById('ppdb-field-placeholder');
             if (!inp) return;
-            inp.placeholder = type === 'select'
-                ? 'Masukkan pilihan dropdown dipisah koma (Contoh: Reguler, Tahfidz, Prestasi)'
-                : 'Teks petunjuk pengisian / placeholder (opsional)';
+            if (type === 'select') {
+                inp.placeholder = 'Masukkan pilihan dropdown dipisah koma (Contoh: Reguler, Tahfidz, Prestasi)';
+            } else if (type === 'image') {
+                inp.placeholder = 'Keterangan unggahan (Contoh: Foto / Scan KK, Akta, atau Bukti Transfer)';
+            } else {
+                inp.placeholder = 'Teks petunjuk pengisian / placeholder (opsional)';
+            }
+        }
+        let tempPPDBFormImages = {};
+
+        function handlePPDBDynamicImageUpload(event, fieldId) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                tempPPDBFormImages[fieldId] = {
+                    name: file.name,
+                    dataUrl: e.target.result
+                };
+                const prevWrap = document.getElementById('dyn_img_prev_wrap_' + fieldId);
+                const prevImg = document.getElementById('dyn_img_prev_' + fieldId);
+                if (prevWrap && prevImg) {
+                    prevImg.src = e.target.result;
+                    prevWrap.classList.remove('hidden');
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearPPDBDynamicImage(fieldId) {
+            delete tempPPDBFormImages[fieldId];
+            const inp = document.getElementById('dyn_' + fieldId);
+            if (inp) inp.value = '';
+            const prevWrap = document.getElementById('dyn_img_prev_wrap_' + fieldId);
+            if (prevWrap) prevWrap.classList.add('hidden');
+        }
+
+        function submitPPDBForm(event) {
+            event.preventDefault();
+            const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
+            const answers = {};
+            for (const f of fields) {
+                if (f.type === 'image') {
+                    const imgObj = tempPPDBFormImages[f.id];
+                    if (f.required && (!imgObj || !imgObj.dataUrl)) {
+                        showToast(`Silakan unggah gambar untuk kolom "${f.label}".`, 'warning');
+                        return;
+                    }
+                    answers[f.label] = imgObj ? imgObj : '';
+                } else {
+                    const el = document.getElementById('dyn_' + f.id);
+                    if (el) answers[f.label] = el.value.trim();
+                }
+            }
+            const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_LIST) || '[]');
+            list.unshift({
+                id: 'reg-ppdb-' + Date.now(),
+                waktu: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+                answers
+            });
+            localStorage.setItem(STORAGE_KEYS.PPDB_LIST, JSON.stringify(list));
+            tempPPDBFormImages = {};
+            event.target.reset();
+            renderPPDB();
+            showToast('Formulir PPDB berhasil dikirim! Panitia akan segera menghubungi Anda.', 'success');
         }
 
         function savePPDBFormField(event) {
             event.preventDefault();
             const user = getCurrentUser();
-            if (!canUserManagePPDB(user)) {
-                showToast('Anda tidak memiliki izin mengubah formulir PPDB.', 'error');
-                return;
-            }
+            if (!canUserManagePPDB(user)) return;
+
             const editId = document.getElementById('ppdb-field-edit-id').value;
             const label = document.getElementById('ppdb-field-label').value.trim();
             const type = document.getElementById('ppdb-field-type').value;
-            const extra = document.getElementById('ppdb-field-placeholder').value.trim();
+            const rawPlaceholder = document.getElementById('ppdb-field-placeholder').value.trim();
             const required = document.getElementById('ppdb-field-required').checked;
-            const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
 
+            const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
             const fieldObj = {
                 id: editId || 'ppdb_f_' + Date.now(),
                 label,
                 type,
-                placeholder: type === 'select' ? '' : extra,
-                options: type === 'select' ? extra.split(',').map(s => s.trim()).filter(Boolean) : [],
+                placeholder: type === 'select' ? '' : rawPlaceholder,
+                options: type === 'select' ? rawPlaceholder.split(',').map(s => s.trim()).filter(Boolean) : [],
                 required
             };
 
@@ -4669,7 +4730,7 @@
             localStorage.setItem(STORAGE_KEYS.PPDB_FIELDS, JSON.stringify(fields));
             resetPPDBFieldEditor();
             renderPPDB();
-            showToast(editId ? 'Kolom formulir PPDB diperbarui.' : 'Kolom formulir PPDB berhasil ditambahkan.', 'success');
+            showToast('Kolom formulir PPDB berhasil disimpan.', 'success');
         }
 
         function editPPDBField(id) {
@@ -4679,13 +4740,19 @@
             document.getElementById('ppdb-field-edit-id').value = f.id;
             document.getElementById('ppdb-field-label').value = f.label;
             document.getElementById('ppdb-field-type').value = f.type || 'text';
-            document.getElementById('ppdb-field-placeholder').value = f.type === 'select'
-                ? (f.options || []).join(', ')
-                : (f.placeholder || '');
+            document.getElementById('ppdb-field-placeholder').value = f.type === 'select' ? (f.options || []).join(', ') : (f.placeholder || '');
             document.getElementById('ppdb-field-required').checked = Boolean(f.required);
             document.getElementById('btn-ppdb-field-submit').textContent = 'Simpan Kolom';
             document.getElementById('btn-ppdb-field-cancel').classList.remove('hidden');
             togglePPDBFieldOptionsInput();
+        }
+
+        function deletePPDBField(id) {
+            let fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
+            fields = fields.filter(f => f.id !== id);
+            localStorage.setItem(STORAGE_KEYS.PPDB_FIELDS, JSON.stringify(fields));
+            renderPPDB();
+            showToast('Kolom formulir PPDB dihapus.', 'info');
         }
 
         function resetPPDBFieldEditor() {
@@ -4699,13 +4766,6 @@
             togglePPDBFieldOptionsInput();
         }
 
-        function deletePPDBField(id) {
-            let fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
-            fields = fields.filter(f => f.id !== id);
-            localStorage.setItem(STORAGE_KEYS.PPDB_FIELDS, JSON.stringify(fields));
-            renderPPDB();
-        }
-
         function resetPPDBFieldsDefault() {
             localStorage.setItem(STORAGE_KEYS.PPDB_FIELDS, JSON.stringify(DEFAULT_PPDB_FIELDS));
             resetPPDBFieldEditor();
@@ -4713,30 +4773,11 @@
             showToast('Kolom formulir PPDB dikembalikan ke pengaturan awal.', 'info');
         }
 
-        function submitPPDBForm(event) {
-            event.preventDefault();
-            const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
-            const answers = {};
-            fields.forEach(f => {
-                const el = document.getElementById('dyn_' + f.id);
-                if (el) answers[f.label] = el.value.trim();
-            });
-            const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_LIST) || '[]');
-            list.unshift({
-                id: 'reg-ppdb-' + Date.now(),
-                waktu: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
-                answers
-            });
-            localStorage.setItem(STORAGE_KEYS.PPDB_LIST, JSON.stringify(list));
-            event.target.reset();
-            renderPPDB();
-            showToast('Formulir PPDB berhasil dikirim! Panitia akan segera menghubungi Anda.', 'success');
-        }
-
         function renderPPDB() {
             const user = getCurrentUser();
-            const canManagePPDB = canUserManagePPDB(user);
+            const canManage = canUserManagePPDB(user);
             const canViewApplicants = user && (user.role === 'Admin' || user.role === 'Manajemen');
+
             const info = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_INFO) || '{}');
             const fields = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_FIELDS) || '[]');
             const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.PPDB_LIST) || '[]');
@@ -4746,44 +4787,62 @@
 
             const flyerWrap = document.getElementById('ppdb-flyer-display-wrap');
             const flyerImg = document.getElementById('ppdb-flyer-display');
-            if (info.flyerDataUrl) {
-                flyerImg.src = info.flyerDataUrl;
-                flyerWrap.classList.remove('hidden');
-            } else {
-                flyerWrap.classList.add('hidden');
+            if (flyerWrap && flyerImg) {
+                if (info.flyerDataUrl) {
+                    flyerImg.src = info.flyerDataUrl;
+                    flyerWrap.classList.remove('hidden');
+                } else {
+                    flyerWrap.classList.add('hidden');
+                }
             }
 
             const pdfWrap = document.getElementById('ppdb-pdf-display-wrap');
-            if (info.pdfFile && info.pdfFile.dataUrl) {
-                document.getElementById('ppdb-pdf-display-name').textContent = info.pdfFile.name || 'Info_PPDB.pdf';
-                const dlLink = document.getElementById('ppdb-pdf-download-link');
-                dlLink.href = info.pdfFile.dataUrl;
-                dlLink.download = info.pdfFile.name || 'Info_PPDB.pdf';
-                pdfWrap.classList.remove('hidden');
-            } else {
-                pdfWrap.classList.add('hidden');
+            const pdfNameEl = document.getElementById('ppdb-pdf-display-name');
+            const pdfDlEl = document.getElementById('ppdb-pdf-download-link');
+            if (pdfWrap) {
+                if (info.pdfFile && info.pdfFile.dataUrl) {
+                    if (pdfNameEl) pdfNameEl.textContent = info.pdfFile.name || 'Panduan_PPDB.pdf';
+                    if (pdfDlEl) {
+                        pdfDlEl.href = info.pdfFile.dataUrl;
+                        pdfDlEl.download = info.pdfFile.name || 'Info_PPDB.pdf';
+                    }
+                    pdfWrap.classList.remove('hidden');
+                } else {
+                    pdfWrap.classList.add('hidden');
+                }
             }
 
-            const managePanel = document.getElementById('admin-ppdb-info-panel');
-            if (managePanel) {
-                managePanel.classList.toggle('hidden', !canManagePPDB);
-                if (canManagePPDB) {
-                    document.getElementById('edit-ppdb-title').value = info.title || '';
-                    document.getElementById('edit-ppdb-desc').value = info.desc || '';
-                    const pdfEditBadge = document.getElementById('ppdb-pdf-edit-badge');
-                    if (pdfEditBadge) {
+            const adminPanel = document.getElementById('admin-ppdb-info-panel');
+            if (adminPanel) {
+                adminPanel.classList.toggle('hidden', !canManage);
+                if (canManage) {
+                    const editTitle = document.getElementById('edit-ppdb-title');
+                    const editDesc = document.getElementById('edit-ppdb-desc');
+                    if (editTitle && document.activeElement !== editTitle) editTitle.value = info.title || '';
+                    if (editDesc && document.activeElement !== editDesc) editDesc.value = info.desc || '';
+
+                    const pdfBadge = document.getElementById('ppdb-pdf-edit-badge');
+                    if (pdfBadge) {
                         if (info.pdfFile && info.pdfFile.name) {
-                            pdfEditBadge.textContent = `PDF terpasang: ${info.pdfFile.name}`;
-                            pdfEditBadge.classList.remove('hidden');
+                            pdfBadge.textContent = `File PDF Aktif: ${info.pdfFile.name}`;
+                            pdfBadge.classList.remove('hidden');
                         } else {
-                            pdfEditBadge.classList.add('hidden');
+                            pdfBadge.classList.add('hidden');
                         }
                     }
+
                     const fieldsListEl = document.getElementById('admin-ppdb-fields-list');
                     if (fieldsListEl) {
+                        const typeLabelMap = {
+                            text: 'Teks Singkat',
+                            tel: 'Nomor HP / WA',
+                            textarea: 'Paragraf / Alamat',
+                            select: 'Pilihan Dropdown',
+                            image: 'Unggah Gambar'
+                        };
                         fieldsListEl.innerHTML = fields.map((f, idx) => `
                             <div class="flex items-center justify-between gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-xs">
-                                <span class="truncate"><strong>${idx + 1}.</strong> ${escapeHtml(f.label)} <span class="text-slate-400">(${escapeHtml(f.type)}${f.required ? ' • Wajib' : ''})</span></span>
+                                <span class="truncate"><strong>${idx + 1}.</strong> ${escapeHtml(f.label)} <span class="text-slate-400">(${escapeHtml(typeLabelMap[f.type] || f.type)}${f.required ? ' • Wajib' : ''})</span></span>
                                 <div class="flex gap-1.5 shrink-0">
                                     <button type="button" onclick="editPPDBField('${f.id}')" class="text-amber-600 font-bold">Edit</button>
                                     <button type="button" onclick="deletePPDBField('${f.id}')" class="text-rose-600 font-bold">Hapus</button>
@@ -4804,6 +4863,17 @@
                     } else if (f.type === 'select') {
                         const opts = (f.options || []).map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
                         inputHtml = `<select id="dyn_${f.id}" ${reqAttr} class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white outline-none focus:border-emerald-500">${opts}</select>`;
+                    } else if (f.type === 'image') {
+                        inputHtml = `
+                            <div class="space-y-1.5">
+                                <input type="file" id="dyn_${f.id}" accept="image/*" ${reqAttr} onchange="handlePPDBDynamicImageUpload(event, '${f.id}')" class="w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-bold hover:file:bg-emerald-100">
+                                ${f.placeholder ? `<p class="text-[11px] text-slate-500">${escapeHtml(f.placeholder)}</p>` : ''}
+                                <div id="dyn_img_prev_wrap_${f.id}" class="hidden flex items-center gap-2 pt-1">
+                                    <img id="dyn_img_prev_${f.id}" class="h-20 rounded-xl border border-slate-200 object-cover" alt="Pratinjau Unggahan">
+                                    <button type="button" onclick="clearPPDBDynamicImage('${f.id}')" class="text-xs text-rose-600 font-bold">Hapus</button>
+                                </div>
+                            </div>
+                        `;
                     } else {
                         inputHtml = `<input type="${escapeHtml(f.type || 'text')}" id="dyn_${f.id}" ${reqAttr} placeholder="${escapeHtml(f.placeholder || '')}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-emerald-500">`;
                     }
@@ -4824,12 +4894,31 @@
             if (appListEl && canViewApplicants) {
                 appListEl.innerHTML = list.length === 0
                     ? `<p class="text-xs text-slate-400">Belum ada data pendaftar.</p>`
-                    : list.map(a => `
-                        <div class="p-3 rounded-2xl bg-emerald-50/50 border border-emerald-100 text-xs space-y-1">
-                            <div class="font-bold text-blue-950">${escapeHtml(Object.values(a.answers || {})[0] || 'Calon Siswa')} <span class="text-slate-400 font-normal">(${escapeHtml(a.waktu)})</span></div>
-                            <div class="text-slate-600">${Object.entries(a.answers || {}).slice(1, 4).map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`).join(' • ')}</div>
-                        </div>
-                    `).join('');
+                    : list.map(a => {
+                        const entries = Object.entries(a.answers || {});
+                        const firstTextEntry = entries.find(([, v]) => typeof v === 'string' && v);
+                        const textDetails = entries
+                            .filter(([k, v]) => typeof v === 'string' && v && (!firstTextEntry || k !== firstTextEntry[0]))
+                            .slice(0, 3)
+                            .map(([k, v]) => `${escapeHtml(k)}: ${escapeHtml(v)}`)
+                            .join(' • ');
+                        const imageEntries = entries.filter(([, v]) => v && typeof v === 'object' && v.dataUrl);
+                        const imagesHtml = imageEntries.length > 0
+                            ? `<div class="flex flex-wrap gap-2 pt-1.5">` + imageEntries.map(([k, imgObj]) => `
+                                <a href="${imgObj.dataUrl}" download="${escapeHtml(imgObj.name || k + '.png')}" target="_blank" class="inline-flex items-center gap-1.5 bg-white border border-emerald-200 rounded-xl p-1.5 hover:bg-emerald-50 transition-colors" title="Klik untuk mengunduh ${escapeHtml(k)}">
+                                    <img src="${imgObj.dataUrl}" class="w-10 h-10 rounded-lg object-cover border border-slate-100" alt="${escapeHtml(k)}">
+                                    <span class="text-[11px] font-bold text-emerald-800 pr-1">${escapeHtml(k)}</span>
+                                </a>
+                            `).join('') + `</div>`
+                            : '';
+                        return `
+                            <div class="p-3 rounded-2xl bg-emerald-50/50 border border-emerald-100 text-xs space-y-1">
+                                <div class="font-bold text-blue-950">${escapeHtml(firstTextEntry ? firstTextEntry[1] : 'Calon Siswa')} <span class="text-slate-400 font-normal">(${escapeHtml(a.waktu)})</span></div>
+                                ${textDetails ? `<div class="text-slate-600">${textDetails}</div>` : ''}
+                                ${imagesHtml}
+                            </div>
+                        `;
+                    }).join('');
             }
         }
 
@@ -4837,21 +4926,22 @@
         // MODUL 5: E-LEARNING & UJIAN ONLINE
         // ==========================================
         let draftExamQuestions = [];
-        let tempELAttachment = null;
         let tempQuestionImg = '';
+        let tempELAttachment = null;
 
         function toggleExamBuilderVisibility() {
-            const jenis = document.getElementById('el-jenis').value;
-            document.getElementById('exam-builder-panel').classList.toggle('hidden', jenis !== 'Ujian / Kuis Online');
+            const jenis = document.getElementById('el-jenis')?.value;
+            document.getElementById('exam-builder-panel')?.classList.toggle('hidden', jenis !== 'Ujian / Kuis Online');
         }
 
         function toggleQuestionTypeFields() {
-            const type = document.getElementById('q-type').value;
-            document.getElementById('q-pg-options-wrap').classList.toggle('hidden', type !== 'pg');
-            document.getElementById('q-essay-key-wrap').classList.toggle('hidden', type !== 'essay');
+            const qType = document.getElementById('q-type')?.value;
+            document.getElementById('q-pg-options-wrap')?.classList.toggle('hidden', qType !== 'pg');
+            document.getElementById('q-essay-key-wrap')?.classList.toggle('hidden', qType !== 'essay');
         }
 
         function formatELText(cmd) {
+            document.getElementById('el-editor')?.focus();
             document.execCommand(cmd, false, null);
         }
 
@@ -4865,31 +4955,45 @@
             const reader = new FileReader();
             reader.onload = (e) => {
                 const editor = document.getElementById('el-editor');
-                editor.innerHTML += `<img src="${e.target.result}" alt="Gambar Materi">`;
+                if (editor) {
+                    editor.focus();
+                    document.execCommand('insertHTML', false, `<img src="${e.target.result}" alt="Gambar Materi">`);
+                }
             };
             reader.readAsDataURL(file);
+            event.target.value = '';
         }
 
-        function openELInsertMediaModal(mode) {
+        function openELInsertMediaModal(mode = 'link') {
             document.getElementById('el-insert-mode').value = mode;
-            document.getElementById('el-insert-modal').classList.remove('hidden');
+            document.getElementById('el-insert-text').value = '';
+            document.getElementById('el-insert-url').value = '';
+            document.getElementById('el-insert-modal')?.classList.remove('hidden');
         }
 
         function closeELInsertMediaModal() {
-            document.getElementById('el-insert-modal').classList.add('hidden');
+            document.getElementById('el-insert-modal')?.classList.add('hidden');
         }
 
         function submitELInsertMedia(event) {
             event.preventDefault();
-            const text = document.getElementById('el-insert-text').value.trim() || 'Tautan Referensi';
+            const text = document.getElementById('el-insert-text').value.trim();
             const url = document.getElementById('el-insert-url').value.trim();
             const editor = document.getElementById('el-editor');
-            editor.innerHTML += ` <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a> `;
-            event.target.reset();
+            if (editor && url) {
+                editor.focus();
+                const label = escapeHtml(text || url);
+                document.execCommand('insertHTML', false, `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+            }
             closeELInsertMediaModal();
         }
 
-        function handleELInlineVideoFile() {}
+        function handleELInlineVideoFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            document.getElementById('el-insert-url').value = url;
+        }
 
         function triggerELImportDoc() {
             document.getElementById('el-import-doc-input')?.click();
@@ -4899,25 +5003,27 @@
             const file = event.target.files[0];
             if (!file) return;
             const editor = document.getElementById('el-editor');
-            if (file.name.endsWith('.docx') && typeof mammoth !== 'undefined') {
+            const name = file.name.toLowerCase();
+            if (name.endsWith('.docx') && typeof mammoth !== 'undefined') {
                 const reader = new FileReader();
                 reader.onload = (e) => {
                     mammoth.convertToHtml({ arrayBuffer: e.target.result }).then(res => {
-                        editor.innerHTML += res.value;
-                        showToast('Dokumen Word berhasil diimpor.', 'success');
+                        if (editor) editor.innerHTML += res.value;
+                        showToast('Dokumen Word berhasil diimpor ke editor.', 'success');
                     });
                 };
                 reader.readAsArrayBuffer(file);
-            } else if ((file.name.endsWith('.xlsx') || file.name.endsWith('.xls') || file.name.endsWith('.csv')) && typeof XLSX !== 'undefined') {
+            } else if ((name.endsWith('.xlsx') || name.endsWith('.xls') || name.endsWith('.csv')) && typeof XLSX !== 'undefined') {
                 const reader = new FileReader();
                 reader.onload = (e) => {
                     const wb = XLSX.read(e.target.result, { type: 'array' });
-                    const html = XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]]);
-                    editor.innerHTML += html;
-                    showToast('Tabel Excel berhasil diimpor.', 'success');
+                    const htmlTable = XLSX.utils.sheet_to_html(wb.Sheets[wb.SheetNames[0]]);
+                    if (editor) editor.innerHTML += htmlTable;
+                    showToast('Tabel Excel berhasil diimpor ke editor.', 'success');
                 };
                 reader.readAsArrayBuffer(file);
             }
+            event.target.value = '';
         }
 
         function handleQuestionImageUpload(event) {
