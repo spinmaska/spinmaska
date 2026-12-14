@@ -2110,6 +2110,7 @@
         }
 
         const GLOBAL_RELAY_TOPIC = 'smpit_insan_mulia_surakarta_global_state_v5';
+        const PERSISTENT_ARCHIVE_BASE = 'https://kvdb.io/8kM4vN2pQ9xL7wR3tY6zB1';
         const CHUNK_CHAR_LIMIT = 140000;
         let globalRelayTimer = null;
         const lastKnownKeyTimestamp = {};
@@ -2172,6 +2173,16 @@
             try {
                 const localVal = JSON.parse(localRaw);
                 const remoteVal = JSON.parse(remoteRaw);
+                // Jika data berupa objek konfigurasi (misal Info PPDB), gabungkan propertinya tanpa menghapus lampiran/teks terbaru
+                if (localVal && remoteVal && typeof localVal === 'object' && typeof remoteVal === 'object' && !Array.isArray(localVal) && !Array.isArray(remoteVal)) {
+                    const mergedObj = { ...localVal, ...remoteVal };
+                    if (localVal.flyerDataUrl && !remoteVal.flyerDataUrl) mergedObj.flyerDataUrl = localVal.flyerDataUrl;
+                    if (localVal.pdfFile && !remoteVal.pdfFile) mergedObj.pdfFile = localVal.pdfFile;
+                    if ((localVal.updatedAt || 0) > (remoteVal.updatedAt || 0)) {
+                        return JSON.stringify({ ...remoteVal, ...localVal });
+                    }
+                    return JSON.stringify(mergedObj);
+                }
                 if (!Array.isArray(localVal) || !Array.isArray(remoteVal)) {
                     return remoteRaw;
                 }
@@ -2190,7 +2201,10 @@
                             if (item.file && !remItem.file) remItem.file = item.file;
                             if (item.attachment && !remItem.attachment) remItem.attachment = item.attachment;
                             if (item.foto && !remItem.foto) remItem.foto = item.foto;
-                            // Pastikan perubahan akun/persetujuan terbaru tetap terjaga
+                            if (item.signature && !remItem.signature) remItem.signature = item.signature;
+                            if (item.sigSiswa && !remItem.sigSiswa) remItem.sigSiswa = item.sigSiswa;
+                            if (item.sigKonselor && !remItem.sigKonselor) remItem.sigKonselor = item.sigKonselor;
+                            // Pastikan perubahan akun/persetujuan/kategori terbaru tetap terjaga
                             if (typeof item.updatedAt === 'number' && (typeof remItem.updatedAt !== 'number' || item.updatedAt > remItem.updatedAt)) {
                                 mapById.set(item.id, item);
                             }
@@ -2204,12 +2218,41 @@
             }
         }
 
+        async function saveToPersistentArchive(storageKey, payloadString) {
+            try {
+                await fetchWithTimeout(`${PERSISTENT_ARCHIVE_BASE}/${encodeURIComponent(storageKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+                    body: payloadString
+                }, 6500);
+            } catch (e) {}
+        }
+
+        async function loadFromPersistentArchive(storageKey) {
+            try {
+                const resp = await fetchWithTimeout(`${PERSISTENT_ARCHIVE_BASE}/${encodeURIComponent(storageKey)}`, {
+                    method: 'GET',
+                    cache: 'no-store'
+                }, 6000);
+                if (!resp.ok) return null;
+                const text = await resp.text();
+                if (!text || !text.trim()) return null;
+                JSON.parse(text);
+                return text;
+            } catch (e) {
+                return null;
+            }
+        }
+
         async function pushCollectionToGlobalRelay(storageKey, rawJsonString) {
             try {
                 const optimizedPayload = await optimizeMediaFieldsInJson(rawJsonString);
                 if (!optimizedPayload) return false;
                 const nowTs = Date.now();
                 lastKnownKeyTimestamp[storageKey] = nowTs;
+
+                // Simpan permanen ke arsip cloud jangka panjang agar tidak hilang meskipun aplikasi diupdate atau lewat berminggu-minggu
+                saveToPersistentArchive(storageKey, optimizedPayload);
 
                 const totalChunks = Math.max(1, Math.ceil(optimizedPayload.length / CHUNK_CHAR_LIMIT));
                 if (totalChunks > 25) {
@@ -2295,6 +2338,16 @@
                 let hasChanges = false;
                 sync.isApplyingRemote = true;
                 try {
+                    // Cek arsip jangka panjang untuk kunci yang belum ada di relay real-time atau saat perangkat baru dibuka
+                    await Promise.all(CLOUD_COLLECTION_KEYS.map(async (key) => {
+                        if (!latestByKey[key]) {
+                            const archived = await loadFromPersistentArchive(key);
+                            if (archived) {
+                                latestByKey[key] = { payload: archived, ts: 1 };
+                            }
+                        }
+                    }));
+
                     Object.entries(latestByKey).forEach(([key, entry]) => {
                         const localTs = lastKnownKeyTimestamp[key] || 0;
                         if ((entry.ts || 0) < localTs) return;
@@ -2310,8 +2363,9 @@
                     sync.isApplyingRemote = false;
                 }
 
-                if (hasChanges && typeof window.refreshActiveView === 'function') {
-                    window.refreshActiveView();
+                if (hasChanges) {
+                    if (typeof window.initDefaultData === 'function') window.initDefaultData();
+                    if (typeof window.refreshActiveView === 'function') window.refreshActiveView();
                 }
                 return hasChanges;
             } catch (e) {
@@ -2691,12 +2745,29 @@
                         canAccessRuangBahagia: true,
                         canAccessSekolahAman: true,
                         canAccessBukuTamu: true,
-                        canManageKalender: true
+                        canManageKalender: true,
+                        canManagePPDB: true,
+                        updatedAt: 1
                     }
                 ];
                 window.__rawSetItem(STORAGE_KEYS.USERS, JSON.stringify(users));
             } else {
-                const hasAdmin = users.some(u => u.username === 'admin' || u.role === 'Admin');
+                // Pastikan seluruh akun lama tetap memiliki properti hak akses lengkap tanpa mereset perubahan yang sudah ada
+                let normalized = false;
+                users = users.map(u => {
+                    const needsPatch = typeof u.approved === 'undefined' || typeof u.canManagePPDB === 'undefined';
+                    if (needsPatch) normalized = true;
+                    return {
+                        approved: u.role === 'Guru' ? false : true,
+                        canAccessRuangBahagia: false,
+                        canAccessSekolahAman: false,
+                        canAccessBukuTamu: false,
+                        canManageKalender: false,
+                        canManagePPDB: false,
+                        ...u
+                    };
+                });
+                const hasAdmin = users.some(u => (u.username && u.username.toLowerCase() === 'admin') || u.role === 'Admin');
                 if (!hasAdmin) {
                     users.unshift({
                         id: 'admin-default-1',
@@ -2711,8 +2782,13 @@
                         canAccessRuangBahagia: true,
                         canAccessSekolahAman: true,
                         canAccessBukuTamu: true,
-                        canManageKalender: true
+                        canManageKalender: true,
+                        canManagePPDB: true,
+                        updatedAt: 1
                     });
+                    normalized = true;
+                }
+                if (normalized) {
                     window.__rawSetItem(STORAGE_KEYS.USERS, JSON.stringify(users));
                 }
             }
