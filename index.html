@@ -98,33 +98,70 @@
     </style>
 
     <script>
-        // Penanda Versi Aplikasi & Auto-Update Lintas Browser
-        const APP_BUILD_VERSION = '2026.12.15.01';
+        // Penanda Versi Aplikasi & Instant Auto-Update Lintas Browser (Anti-Cache)
+        const APP_BUILD_VERSION = '2026.12.15.02';
+        let initialRemoteHtmlSignature = '';
+
+        function computeQuickSignature(str) {
+            let hash = 0;
+            for (let i = 0; i < str.length; i++) {
+                hash = ((hash << 5) - hash) + str.charCodeAt(i);
+                hash |= 0;
+            }
+            return `${str.length}:${hash}`;
+        }
+
+        async function forceClearCachesAndReload(versionTag) {
+            try {
+                if ('caches' in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map(k => caches.delete(k)));
+                }
+            } catch (e) {}
+            const baseUrl = window.location.href.split('?')[0].split('#')[0];
+            window.location.replace(`${baseUrl}?v=${encodeURIComponent(versionTag)}&_t=${Date.now()}`);
+        }
 
         async function checkForLiveAppUpdate() {
             try {
                 if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
                 const baseUrl = window.location.href.split('?')[0].split('#')[0];
-                const resp = await fetch(`${baseUrl}?_v=${Date.now()}`, {
+                const resp = await fetch(`${baseUrl}?_nocache=${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, {
                     cache: 'no-store',
-                    headers: { 'Cache-Control': 'no-cache' }
+                    headers: {
+                        'Cache-Control': 'no-cache, no-store, must-revalidate',
+                        'Pragma': 'no-cache'
+                    }
                 });
                 if (!resp.ok) return;
                 const html = await resp.text();
+                const remoteSig = computeQuickSignature(html);
                 const match = html.match(/const APP_BUILD_VERSION\s*=\s*['"]([^'"]+)['"]/);
-                if (match && match[1] && match[1] !== APP_BUILD_VERSION) {
-                    const lastReloadedVer = sessionStorage.getItem('smpit_reloaded_ver');
-                    if (lastReloadedVer !== match[1]) {
-                        sessionStorage.setItem('smpit_reloaded_ver', match[1]);
-                        window.location.replace(`${baseUrl}?v=${encodeURIComponent(match[1])}`);
+                const remoteVer = (match && match[1]) ? match[1] : remoteSig;
+
+                if (!initialRemoteHtmlSignature) {
+                    initialRemoteHtmlSignature = remoteSig;
+                }
+
+                const hasVersionChanged = match && match[1] && match[1] !== APP_BUILD_VERSION;
+                const hasContentChanged = initialRemoteHtmlSignature && remoteSig !== initialRemoteHtmlSignature;
+
+                if (hasVersionChanged || hasContentChanged) {
+                    const lastReloadedSig = sessionStorage.getItem('smpit_reloaded_sig');
+                    if (lastReloadedSig !== remoteSig) {
+                        sessionStorage.setItem('smpit_reloaded_sig', remoteSig);
+                        await forceClearCachesAndReload(remoteVer);
                     }
                 }
             } catch (e) {}
         }
 
-        setInterval(checkForLiveAppUpdate, 30000);
+        setInterval(checkForLiveAppUpdate, 10000);
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) checkForLiveAppUpdate();
+        });
+        window.addEventListener('focus', () => {
+            checkForLiveAppUpdate();
         });
 
         // SVG Logo Resmi SMPIT Insan Mulia Surakarta (Tampil tajam tanpa bergantung file eksternal)
