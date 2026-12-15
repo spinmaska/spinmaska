@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>Sistem Manajemen SMPIT Insan Mulia Surakarta</title>
     <!-- Tailwind CSS & Font Inter -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -95,6 +98,35 @@
     </style>
 
     <script>
+        // Penanda Versi Aplikasi & Auto-Update Lintas Browser
+        const APP_BUILD_VERSION = '2026.12.15.01';
+
+        async function checkForLiveAppUpdate() {
+            try {
+                if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+                const baseUrl = window.location.href.split('?')[0].split('#')[0];
+                const resp = await fetch(`${baseUrl}?_v=${Date.now()}`, {
+                    cache: 'no-store',
+                    headers: { 'Cache-Control': 'no-cache' }
+                });
+                if (!resp.ok) return;
+                const html = await resp.text();
+                const match = html.match(/const APP_BUILD_VERSION\s*=\s*['"]([^'"]+)['"]/);
+                if (match && match[1] && match[1] !== APP_BUILD_VERSION) {
+                    const lastReloadedVer = sessionStorage.getItem('smpit_reloaded_ver');
+                    if (lastReloadedVer !== match[1]) {
+                        sessionStorage.setItem('smpit_reloaded_ver', match[1]);
+                        window.location.replace(`${baseUrl}?v=${encodeURIComponent(match[1])}`);
+                    }
+                }
+            } catch (e) {}
+        }
+
+        setInterval(checkForLiveAppUpdate, 30000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) checkForLiveAppUpdate();
+        });
+
         // SVG Logo Resmi SMPIT Insan Mulia Surakarta (Tampil tajam tanpa bergantung file eksternal)
         const LOGO_SVG_FALLBACK = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
@@ -3412,7 +3444,7 @@
             } else {
                 if (badge) { badge.classList.add('hidden'); badge.classList.remove('flex'); }
                 if (btnAuth) btnAuth.classList.remove('hidden');
-                if (btnLogout) { btnLogout.classList.add('hidden'); btnLogout.classList.remove('flex'); }
+                if (btnLogout) btnLogout.classList.add('hidden');
                 if (cardPartisipan) { cardPartisipan.classList.add('hidden'); cardPartisipan.classList.remove('flex'); }
                 if (cardSupervisi) cardSupervisi.classList.remove('hidden');
                 if (cardNotulen) cardNotulen.classList.remove('hidden');
@@ -5254,7 +5286,7 @@
                 document.getElementById('el-attachment-preview-info').textContent = file.name;
                 document.getElementById('el-attachment-preview-box').classList.remove('hidden');
             };
-            reader.readAsDataURL(file);
+            reader.readAsArrayBuffer ? reader.readAsDataURL(file) : reader.readAsDataURL(file);
         }
 
         function clearELAttachment() {
@@ -6097,6 +6129,7 @@ Admin SMPIT Insan Mulia Surakarta`;
             updateClock();
             setInterval(updateClock, 1000);
             renderCalendarWidget();
+            checkForLiveAppUpdate();
             if (typeof window.hydrateAllFromPersistentArchive === 'function') {
                 window.hydrateAllFromPersistentArchive().catch(() => {});
             }
