@@ -2326,22 +2326,6 @@
             return null;
         }
 
-        async function loadFromPersistentArchive(storageKey) {
-            try {
-                const resp = await fetchWithTimeout(`${PERSISTENT_ARCHIVE_BASE}/${encodeURIComponent(storageKey)}`, {
-                    method: 'GET',
-                    cache: 'no-store'
-                }, 6000);
-                if (!resp.ok) return null;
-                const text = await resp.text();
-                if (!text || !text.trim()) return null;
-                JSON.parse(text);
-                return text;
-            } catch (e) {
-                return null;
-            }
-        }
-
         async function pushCollectionToGlobalRelay(storageKey, rawJsonString) {
             try {
                 const optimizedPayload = await optimizeMediaFieldsInJson(rawJsonString);
@@ -2450,7 +2434,10 @@
                         const localTs = lastKnownKeyTimestamp[key] || 0;
                         if ((entry.ts || 0) < localTs) return;
                         const currentLocal = localStorage.getItem(key);
-                        const mergedPayload = currentLocal ? mergeCollectionArrays(currentLocal, entry.payload) : entry.payload;
+                        const isRestoreOverwrite = Boolean(entry.forceReplace);
+                        const mergedPayload = (currentLocal && !isRestoreOverwrite)
+                            ? mergeCollectionArrays(currentLocal, entry.payload)
+                            : entry.payload;
                         if (currentLocal !== mergedPayload) {
                             window.__rawSetItem.call(localStorage, key, mergedPayload);
                             lastKnownKeyTimestamp[key] = entry.ts || Date.now();
@@ -2460,7 +2447,6 @@
                 } finally {
                     sync.isApplyingRemote = false;
                 }
-
                 if (hasChanges) {
                     if (typeof window.initDefaultData === 'function') window.initDefaultData();
                     if (typeof window.refreshActiveView === 'function') window.refreshActiveView();
@@ -2468,6 +2454,31 @@
                 return hasChanges;
             } catch (e) {
                 return false;
+            }
+        }
+
+        async function optimizeMediaFieldsInJson(rawJsonString) {
+            try {
+                const parsed = JSON.parse(rawJsonString);
+                if (!parsed || typeof parsed !== 'object') return rawJsonString;
+                if (Array.isArray(parsed)) {
+                    for (const item of parsed) {
+                        if (item && typeof item === 'object') {
+                            if (item.signature && item.signature.length > 25000) {
+                                item.signature = await compressSignatureDataUrl(item.signature);
+                            }
+                            if (item.sigSiswa && item.sigSiswa.length > 25000) {
+                                item.sigSiswa = await compressSignatureDataUrl(item.sigSiswa);
+                            }
+                            if (item.sigKonselor && item.sigKonselor.length > 25000) {
+                                item.sigKonselor = await compressSignatureDataUrl(item.sigKonselor);
+                            }
+                        }
+                    }
+                }
+                return JSON.stringify(parsed);
+            } catch (e) {
+                return rawJsonString;
             }
         }
 
@@ -2673,13 +2684,26 @@
             if (sync.enabled && sync.db) {
                 try {
                     const docRef = doc(sync.db, 'artifacts', sync.appId, 'public', 'data', 'meeting_attendance', meetingId);
-                    const existingMap = {};
-        window.pushCollectionToCloud = function(storageKey, rawJsonString) {
-            const sync = window.__smpitCloudSync;
-            if (!sync || sync.isApplyingRemote) return;
-            if (!CLOUD_COLLECTION_KEYS.includes(storageKey)) return;
+                    await setDoc(docRef, {
+                        meetingId,
+                        judul: metaObj.judul || '',
+                        attendeesMap: {
+                            [compactAttendee.id]: compactAttendee
+                        },
+                        updatedAt: serverTimestamp()
+                    }, { merge: true });
+                    firestoreOk = true;
+                } catch (err) {}
+            }
+            return relayOk || firestoreOk;
+        };
 
-            pushCollectionToGlobalRelay(storageKey, rawJsonString);
+        window.pushCollectionToCloud = function(storageKey, rawJsonString, options = {}) {
+            const sync = window.__smpitCloudSync;
+            if (!sync || sync.isApplyingRemote) return Promise.resolve(false);
+            if (!CLOUD_COLLECTION_KEYS.includes(storageKey)) return Promise.resolve(false);
+
+            const relayPromise = pushCollectionToGlobalRelay(storageKey, rawJsonString);
 
             if (sync.enabled && sync.db) {
                 optimizeMediaFieldsInJson(rawJsonString).then((optimizedJson) => {
@@ -2687,10 +2711,12 @@
                     setDoc(docRef, {
                         key: storageKey,
                         payload: optimizedJson,
+                        forceReplace: Boolean(options.forceReplace),
                         updatedAt: serverTimestamp()
                     }, { merge: true }).catch(() => {});
                 });
             }
+            return relayPromise;
         };
 
         async function initCloudSync() {
@@ -5615,19 +5641,39 @@ Admin SMPIT Insan Mulia Surakarta`;
             const file = event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = async (e) => {
                 try {
                     const parsed = JSON.parse(e.target.result);
                     const dataObj = parsed.data || parsed;
-                    Object.entries(dataObj).forEach(([k, val]) => {
-                        if (Object.values(STORAGE_KEYS).includes(k) && k !== STORAGE_KEYS.SESSION) {
-                            localStorage.setItem(k, JSON.stringify(val));
+                    if (!dataObj || typeof dataObj !== 'object') {
+                        showToast('Format file JSON tidak valid.', 'error');
+                        return;
+                    }
+
+                    showToast('Memulihkan data & menyinkronkan ke seluruh perangkat...', 'info');
+                    let restoredKeys = 0;
+
+                    for (const [k, val] of Object.entries(dataObj)) {
+                        if (Object.values(STORAGE_KEYS).includes(k) && k !== STORAGE_KEYS.SESSION && val !== undefined && val !== null) {
+                            const serialized = typeof val === 'string' ? val : JSON.stringify(val);
+                            window.__rawSetItem.call(localStorage, k, serialized);
+                            restoredKeys++;
                         }
-                    });
+                    }
+
+                    initDefaultData();
                     window.refreshActiveView();
-                    showToast('Seluruh data berhasil dipulihkan dari file cadangan!', 'success');
+
+                    if (typeof window.syncAllCollectionsToCloud === 'function') {
+                        const syncedCount = await window.syncAllCollectionsToCloud();
+                        showToast(`Pemulihan berhasil (${restoredKeys} modul dipulihkan & ${syncedCount} modul tersinkron ke semua browser/perangkat)!`, 'success');
+                    } else {
+                        showToast(`Pemulihan berhasil (${restoredKeys} modul data dipulihkan)!`, 'success');
+                    }
                 } catch (err) {
-                    showToast('Format file JSON tidak valid.', 'error');
+                    showToast('Format file JSON tidak valid atau rusak.', 'error');
+                } finally {
+                    event.target.value = '';
                 }
             };
             reader.readAsText(file);
