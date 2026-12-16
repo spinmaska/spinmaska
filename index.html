@@ -98,8 +98,8 @@
     </style>
 
     <script>
-        // Penanda Versi Aplikasi & Instant Auto-Update Lintas Browser (Anti-Cache)
-        const APP_BUILD_VERSION = '2026.12.15.02';
+        // Penanda Versi Aplikasi & Instant Auto-Update Lintas Browser (Anti-Cache CDN GitHub/Chrome/Firefox/Opera)
+        const APP_BUILD_VERSION = '2026.12.16.01';
         let initialRemoteHtmlSignature = '';
 
         function computeQuickSignature(str) {
@@ -113,6 +113,10 @@
 
         async function forceClearCachesAndReload(versionTag) {
             try {
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.unregister()));
+                }
                 if ('caches' in window) {
                     const keys = await caches.keys();
                     await Promise.all(keys.map(k => caches.delete(k)));
@@ -126,37 +130,52 @@
             try {
                 if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
                 const baseUrl = window.location.href.split('?')[0].split('#')[0];
-                const resp = await fetch(`${baseUrl}?_nocache=${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, {
-                    cache: 'no-store',
-                    headers: {
-                        'Cache-Control': 'no-cache, no-store, must-revalidate',
-                        'Pragma': 'no-cache'
-                    }
-                });
-                if (!resp.ok) return;
-                const html = await resp.text();
-                const remoteSig = computeQuickSignature(html);
-                const match = html.match(/const APP_BUILD_VERSION\s*=\s*['"]([^'"]+)['"]/);
-                const remoteVer = (match && match[1]) ? match[1] : remoteSig;
-
-                if (!initialRemoteHtmlSignature) {
-                    initialRemoteHtmlSignature = remoteSig;
+                const candidateUrls = [
+                    `${baseUrl}?_nocache=${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+                ];
+                if (!baseUrl.endsWith('.html')) {
+                    const dirUrl = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+                    candidateUrls.push(`${dirUrl}index.html?_nocache=${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
                 }
 
-                const hasVersionChanged = match && match[1] && match[1] !== APP_BUILD_VERSION;
-                const hasContentChanged = initialRemoteHtmlSignature && remoteSig !== initialRemoteHtmlSignature;
+                for (const targetUrl of candidateUrls) {
+                    const resp = await fetch(targetUrl, {
+                        cache: 'reload',
+                        headers: {
+                            'Cache-Control': 'no-cache, no-store, must-revalidate',
+                            'Pragma': 'no-cache'
+                        }
+                    });
+                    if (!resp.ok) continue;
+                    const html = await resp.text();
+                    if (!html || !html.includes('APP_BUILD_VERSION')) continue;
 
-                if (hasVersionChanged || hasContentChanged) {
-                    const lastReloadedSig = sessionStorage.getItem('smpit_reloaded_sig');
-                    if (lastReloadedSig !== remoteSig) {
-                        sessionStorage.setItem('smpit_reloaded_sig', remoteSig);
-                        await forceClearCachesAndReload(remoteVer);
+                    const remoteSig = computeQuickSignature(html);
+                    const match = html.match(/const APP_BUILD_VERSION\s*=\s*['"]([^'"]+)['"]/);
+                    const remoteVer = (match && match[1]) ? match[1] : remoteSig;
+
+                    if (!initialRemoteHtmlSignature) {
+                        initialRemoteHtmlSignature = remoteSig;
                     }
+
+                    const hasVersionChanged = match && match[1] && match[1] !== APP_BUILD_VERSION;
+                    const hasContentChanged = initialRemoteHtmlSignature && remoteSig !== initialRemoteHtmlSignature;
+
+                    if (hasVersionChanged || hasContentChanged) {
+                        const lastReloadedSig = sessionStorage.getItem('smpit_reloaded_sig');
+                        if (lastReloadedSig !== remoteSig) {
+                            sessionStorage.setItem('smpit_reloaded_sig', remoteSig);
+                            await forceClearCachesAndReload(remoteVer);
+                            return;
+                        }
+                    }
+                    break;
                 }
             } catch (e) {}
         }
 
-        setInterval(checkForLiveAppUpdate, 10000);
+        checkForLiveAppUpdate();
+        setInterval(checkForLiveAppUpdate, 8000);
         document.addEventListener('visibilitychange', () => {
             if (!document.hidden) checkForLiveAppUpdate();
         });
@@ -2202,61 +2221,23 @@
 
         const GLOBAL_RELAY_TOPIC = 'smpit_insan_mulia_surakarta_global_state_v5';
         const PERSISTENT_ARCHIVE_BASE = 'https://kvdb.io/8kM4vN2pQ9xL7wR3tY6zB1';
+        const BACKUP_ARCHIVE_TOPIC = 'smpit_insan_mulia_surakarta_archive_mirror_v6';
         const CHUNK_CHAR_LIMIT = 140000;
         let globalRelayTimer = null;
         const lastKnownKeyTimestamp = {};
         const incomingChunkBuffer = {};
 
-        function compressImageDataUrl(dataUrl, maxDim = 960, quality = 0.72) {
-            return new Promise((resolve) => {
-                if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
-                    return resolve(dataUrl);
-                }
-                const img = new Image();
-                img.onload = () => {
-                    const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
-                    const c = document.createElement('canvas');
-                    c.width = Math.max(1, Math.round(img.width * ratio));
-                    c.height = Math.max(1, Math.round(img.height * ratio));
-                    const ctx = c.getContext('2d');
-                    ctx.drawImage(img, 0, 0, c.width, c.height);
-                    const outType = dataUrl.startsWith('data:image/png') && ratio === 1 && dataUrl.length < 60000
-                        ? 'image/png'
-                        : 'image/jpeg';
-                    resolve(c.toDataURL(outType, quality));
-                };
-                img.onerror = () => resolve(dataUrl);
-                img.src = dataUrl;
-            });
-        }
-
-        async function optimizeMediaFieldsInJson(rawJsonString) {
+        function getBrowserOriginScope() {
             try {
-                const parsed = JSON.parse(rawJsonString);
-                const optimizeItem = async (obj) => {
-                    if (!obj || typeof obj !== 'object') return obj;
-                    const clone = Array.isArray(obj) ? [...obj] : { ...obj };
-                    if (Array.isArray(clone)) {
-                        for (let i = 0; i < clone.length; i++) {
-                            clone[i] = await optimizeItem(clone[i]);
-                        }
-                        return clone;
-                    }
-                    for (const k of Object.keys(clone)) {
-                        const val = clone[k];
-                        if (typeof val === 'string' && val.startsWith('data:image/') && val.length > 75000) {
-                            const maxD = (k === 'signature' || k === 'sigSiswa' || k === 'sigKonselor') ? 260 : 960;
-                            clone[k] = await compressImageDataUrl(val, maxD, 0.7);
-                        } else if (val && typeof val === 'object') {
-                            clone[k] = await optimizeItem(val);
-                        }
-                    }
-                    return clone;
-                };
-                const optimized = await optimizeItem(parsed);
-                return JSON.stringify(optimized);
+                const raw = window.location.origin + window.location.pathname.replace(/\/index\.html$/i, '/');
+                let h = 0;
+                for (let i = 0; i < raw.length; i++) {
+                    h = ((h << 5) - h) + raw.charCodeAt(i);
+                    h |= 0;
+                }
+                return Math.abs(h).toString(36);
             } catch (e) {
-                return rawJsonString;
+                return 'default';
             }
         }
 
@@ -2310,6 +2291,14 @@
         }
 
         async function saveToPersistentArchive(storageKey, payloadString) {
+            const scopedKey = `${getBrowserOriginScope()}_${storageKey}`;
+            try {
+                await fetchWithTimeout(`${PERSISTENT_ARCHIVE_BASE}/${encodeURIComponent(scopedKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+                    body: payloadString
+                }, 6500);
+            } catch (e) {}
             try {
                 await fetchWithTimeout(`${PERSISTENT_ARCHIVE_BASE}/${encodeURIComponent(storageKey)}`, {
                     method: 'POST',
@@ -2317,6 +2306,24 @@
                     body: payloadString
                 }, 6500);
             } catch (e) {}
+        }
+
+        async function loadFromPersistentArchive(storageKey) {
+            const scopedKey = `${getBrowserOriginScope()}_${storageKey}`;
+            for (const candidateKey of [scopedKey, storageKey]) {
+                try {
+                    const resp = await fetchWithTimeout(`${PERSISTENT_ARCHIVE_BASE}/${encodeURIComponent(candidateKey)}?_cb=${Date.now()}`, {
+                        method: 'GET',
+                        cache: 'no-store'
+                    }, 6000);
+                    if (!resp.ok) continue;
+                    const text = await resp.text();
+                    if (!text || !text.trim()) continue;
+                    JSON.parse(text);
+                    return text;
+                } catch (e) {}
+            }
+            return null;
         }
 
         async function loadFromPersistentArchive(storageKey) {
@@ -2667,23 +2674,23 @@
                 try {
                     const docRef = doc(sync.db, 'artifacts', sync.appId, 'public', 'data', 'meeting_attendance', meetingId);
                     const existingMap = {};
-                    existingMap[compactAttendee.id] = compactAttendee;
-                    await setDoc(docRef, {
-                        meetingId,
-                        judul: metaObj.judul || '',
-                        tanggal: metaObj.tanggal || '',
-                        waktu: metaObj.waktu || '',
-                        tempat: metaObj.tempat || '',
-                        pimpinan: metaObj.pimpinan || '',
-                        attendeesMap: existingMap,
+        window.pushCollectionToCloud = function(storageKey, rawJsonString) {
+            const sync = window.__smpitCloudSync;
+            if (!sync || sync.isApplyingRemote) return;
+            if (!CLOUD_COLLECTION_KEYS.includes(storageKey)) return;
+
+            pushCollectionToGlobalRelay(storageKey, rawJsonString);
+
+            if (sync.enabled && sync.db) {
+                optimizeMediaFieldsInJson(rawJsonString).then((optimizedJson) => {
+                    const docRef = doc(sync.db, 'artifacts', sync.appId, 'public', 'data', 'collections', storageKey);
+                    setDoc(docRef, {
+                        key: storageKey,
+                        payload: optimizedJson,
                         updatedAt: serverTimestamp()
-                    }, { merge: true });
-                    firestoreOk = true;
-                } catch (err) {
-                    console.warn('Gagal kirim ke Firestore:', err);
-                }
+                    }, { merge: true }).catch(() => {});
+                });
             }
-            return relayOk || firestoreOk;
         };
 
         async function initCloudSync() {
@@ -6168,10 +6175,10 @@ Admin SMPIT Insan Mulia Surakarta`;
             renderCalendarWidget();
             checkForLiveAppUpdate();
             if (typeof window.hydrateAllFromPersistentArchive === 'function') {
-                window.hydrateAllFromPersistentArchive().catch(() => {});
+                await window.hydrateAllFromPersistentArchive().catch(() => {});
             }
             if (typeof window.pullCloudNow === 'function') {
-                window.pullCloudNow().catch(() => {});
+                await window.pullCloudNow().catch(() => {});
             }
             if (typeof window.handleUrlAttendanceCheck === 'function') {
                 window.handleUrlAttendanceCheck();
