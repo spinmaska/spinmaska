@@ -4538,19 +4538,17 @@
         }
 
         function openBroadcastGTKModal(itemId = '') {
-            document.getElementById('bc-kal-mode').value = 'gtk-group';
-            document.getElementById('bc-kal-group-banner').classList.remove('hidden');
-            document.getElementById('bc-kal-recipient-wrap').classList.add('hidden');
-            document.getElementById('bc-kal-phone-wrap').classList.add('hidden');
-            document.getElementById('bc-kal-phone').required = false;
-
             const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.KALENDER_GTK) || '[]');
             const target = itemId ? list.find(x => x.id === itemId) : list[0];
+            const appUrl = window.location.href.split('?')[0].split('#')[0];
+
             const msg = target
-                ? `*INFO KEGIATAN GTK - SMPIT INSAN MULIA SURAKARTA*\n\n*Kepada:* ${target.kepada}\n*Nama Kegiatan:* ${target.namaKegiatan}\n*Isi Kegiatan:*\n${target.isiKegiatan}\n${target.file ? `\n_(Terdapat lampiran berkas: ${target.file.name} — silakan buka melalui Sistem Manajemen Sekolah)_` : ''}`
-                : '*INFO KEGIATAN GTK - SMPIT INSAN MULIA SURAKARTA*\n\nAssalamu\'alaikum Wr. Wb. Bapak/Ibu GTK, mohon memeriksa pembaruan agenda kegiatan GTK di Sistem Manajemen Sekolah.';
-            document.getElementById('bc-kal-message').value = msg;
-            document.getElementById('kaldik-broadcast-modal').classList.remove('hidden');
+                ? `Assalamu'alaikum Wr. Wb.\n\n*INFO KEGIATAN GTK - SMPIT INSAN MULIA SURAKARTA*\n\n*Kepada:* ${target.kepada}\n*Nama Kegiatan:* ${target.namaKegiatan}\n*Isi Kegiatan:*\n${target.isiKegiatan}${target.file ? `\n\n📎 *Lampiran Berkas:* ${target.file.name}` : ''}\n\n🔗 *Akses Aplikasi & Lihat Detail / Unduh Lampiran:*\n${appUrl}\n\nWassalamu'alaikum Wr. Wb.\n_Admin SMPIT Insan Mulia Surakarta_`
+                : `Assalamu'alaikum Wr. Wb.\n\n*INFO KEGIATAN GTK - SMPIT INSAN MULIA SURAKARTA*\n\nBapak/Ibu GTK yang dirahmati Allah, mohon memeriksa pembaruan agenda dan surat kegiatan GTK melalui Sistem Manajemen Sekolah pada tautan berikut:\n\n🔗 *Link Aplikasi:*\n${appUrl}\n\nWassalamu'alaikum Wr. Wb.\n_Admin SMPIT Insan Mulia Surakarta_`;
+
+            // Langsung salin pesan ke clipboard dan buka Grup WhatsApp GTK secara otomatis
+            copyTextSafe(msg, 'Pesan Info GTK (dengan salam & link aplikasi) disalin! Membuka Grup WA GTK...');
+            window.open(GTK_WA_GROUP_LINK, '_blank', 'noopener,noreferrer');
         }
 
         function onSelectBroadcastRecipient() {
